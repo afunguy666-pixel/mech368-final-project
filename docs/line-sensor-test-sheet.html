@@ -4,274 +4,446 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;600&family=Noto+Sans+SC:wght@400;500;700&display=swap">
 <style>
-/* Layout: an A4 lab sheet. One column of numbered steps, each a ruled table with
-   blank cells sized for handwriting. Paper-only palette on purpose (prints in B&W). */
+/* Layout: an A4 bench procedure. Five numbered sections in the order the tests must run;
+   each item is a spec block (instrument / probes / steps / expected / criterion / if it fails)
+   followed by a ruled table to fill in by hand. Paper-only palette on purpose (prints in B&W). */
 :root {
   color-scheme: light;
   --paper: #ffffff;
   --ink: #1b2330;
-  --muted: #5b6575;
+  --muted: #586273;
   --rule: #3a4454;
   --hair: #c3c9d3;
   --tint: #eef1f5;
-  --ir: #9b2c2c;          /* infrared accent: step numbers and the key row */
+  --ir: #9b2c2c;          /* infrared accent: item numbers, cautions, key rows */
   --sans: "Noto Sans SC", "WenQuanYi Zen Hei", "PingFang SC", "Microsoft YaHei", sans-serif;
   --mono: "IBM Plex Mono", ui-monospace, "SFMono-Regular", Menlo, monospace;
 }
 * { box-sizing: border-box; }
-body {
-  background: var(--paper);
-  color: var(--ink);
-  font-family: var(--sans);
-  font-size: 13px;
-  line-height: 1.5;
-}
+body { background: var(--paper); color: var(--ink); font-family: var(--sans); font-size: 12.5px; line-height: 1.5; }
 .sheet {
-  max-width: 190mm;
-  margin: 0 auto;
+  max-width: 190mm; margin: 0 auto;
   padding-block: 20px 40px;
   padding-left: max(16px, env(safe-area-inset-left, 0px));
   padding-right: max(16px, env(safe-area-inset-right, 0px));
-  display: flex;
-  flex-direction: column;
-  gap: 14px;
+  display: flex; flex-direction: column; gap: 12px;
 }
 header { display: flex; flex-direction: column; gap: 8px; border-bottom: 2px solid var(--rule); padding-bottom: 10px; }
 .titlerow { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 4px 16px; }
-h1 { font-size: 22px; font-weight: 700; margin: 0; letter-spacing: 0.02em; text-wrap: balance; }
-.tag { font-family: var(--mono); font-size: 11px; color: var(--muted); }
-.meta { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px 18px; }
+h1 { font-size: 21px; font-weight: 700; margin: 0; letter-spacing: 0.02em; text-wrap: balance; }
+.tagline { font-family: var(--mono); font-size: 10.5px; color: var(--muted); }
+.meta { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 7px 18px; }
 @media (max-width: 520px) { .meta { grid-template-columns: minmax(0, 1fr); } }
-.field { display: flex; align-items: flex-end; gap: 6px; min-width: 0; font-size: 12px; }
+.field { display: flex; align-items: flex-end; gap: 6px; min-width: 0; font-size: 11.5px; }
 .field span { white-space: nowrap; color: var(--muted); }
-.field i { flex: 1; border-bottom: 1px solid var(--rule); height: 18px; font-style: normal; font-family: var(--mono); font-size: 11px; color: var(--muted); display: flex; align-items: flex-end; justify-content: flex-end; }
+.field i { flex: 1; border-bottom: 1px solid var(--rule); height: 17px; font-style: normal; font-family: var(--mono); font-size: 10.5px; color: var(--muted); display: flex; align-items: flex-end; justify-content: flex-end; }
 
-h2 { font-size: 15px; font-weight: 700; margin: 6px 0 0; display: flex; gap: 8px; align-items: baseline; }
+.intro { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 10px 18px; font-size: 11.5px; }
+@media (max-width: 620px) { .intro { grid-template-columns: minmax(0, 1fr); } }
+.intro h4 { margin: 0 0 3px; font-size: 12px; }
+.intro p, .intro ul { margin: 0; }
+.intro ul { padding-left: 1.1em; }
+.caution { border: 1.5px solid var(--ir); padding: 6px 9px; grid-column: 1 / -1; }
+.caution h4 { color: var(--ir); }
+
+h2 { font-size: 15px; font-weight: 700; margin: 8px 0 0; display: flex; gap: 8px; align-items: baseline; border-bottom: 1px solid var(--rule); padding-bottom: 3px; break-after: avoid; }
+h2 .sec { font-family: var(--mono); font-size: 12px; color: var(--paper); background: var(--rule); padding: 0 7px; }
 h2 small { font-size: 11px; font-weight: 400; color: var(--muted); }
-.part { font-family: var(--mono); font-size: 11px; font-weight: 600; letter-spacing: 0.12em; color: var(--paper); background: var(--rule); padding: 1px 6px; }
 
-section.step { display: flex; flex-direction: column; gap: 5px; break-inside: avoid; }
-.stephead { display: flex; gap: 8px; align-items: baseline; }
-.num { font-family: var(--mono); font-weight: 600; color: var(--ir); font-size: 13px; min-width: 1.6em; }
-h3 { font-size: 13.5px; font-weight: 700; margin: 0; }
-p.how { margin: 0 0 0 calc(1.6em + 8px); font-size: 11.5px; color: var(--muted); max-width: 70ch; }
-p.how b { color: var(--ink); font-weight: 500; }
+section.item { display: flex; flex-direction: column; gap: 5px; }
+.ihead { break-after: avoid; }
+dl.spec, .tw, .checks, .copy { break-inside: avoid; }
+.ihead { display: flex; gap: 8px; align-items: baseline; }
+.num { font-family: var(--mono); font-weight: 600; color: var(--ir); font-size: 12.5px; min-width: 2.4em; }
+h3 { font-size: 13px; font-weight: 700; margin: 0; }
+dl.spec { margin: 0 0 0 calc(2.4em + 8px); display: grid; grid-template-columns: 4.2em minmax(0, 1fr); gap: 2px 8px; font-size: 11.5px; }
+dl.spec dt { color: var(--muted); font-weight: 500; }
+dl.spec dd { margin: 0; max-width: 78ch; }
+dl.spec ol { margin: 0; padding-left: 1.2em; }
 code { font-family: var(--mono); font-size: 0.92em; background: var(--tint); padding: 0 3px; }
+.u { font-family: var(--mono); font-size: 9.5px; font-weight: 600; padding: 0 4px; border: 1px solid var(--rule); white-space: nowrap; }
+.u.cnt { background: var(--rule); color: var(--paper); }
+.prop { font-size: 9.5px; color: var(--ir); border: 1px dashed var(--ir); padding: 0 3px; white-space: nowrap; }
 
-.tw { overflow-x: auto; margin-left: calc(1.6em + 8px); }
-table { border-collapse: collapse; width: 100%; font-size: 11.5px; font-variant-numeric: tabular-nums; }
-th, td { border: 1px solid var(--rule); padding: 3px 6px; text-align: center; vertical-align: middle; }
-thead th { background: var(--tint); font-weight: 500; font-size: 11px; }
+.tw { overflow-x: auto; margin-left: calc(2.4em + 8px); }
+table { border-collapse: collapse; width: 100%; font-size: 11px; font-variant-numeric: tabular-nums; }
+th, td { border: 1px solid var(--rule); padding: 2px 5px; text-align: center; vertical-align: middle; }
+thead th { background: var(--tint); font-weight: 500; font-size: 10.5px; }
 th.row { text-align: left; font-weight: 500; white-space: nowrap; background: var(--tint); }
-td { height: 8mm; }
-td.hint { color: var(--muted); font-size: 10.5px; height: auto; }
-td.unit { text-align: right; color: var(--muted); font-family: var(--mono); font-size: 10px; vertical-align: bottom; }
-td.split { padding: 0; }
-td.split div { display: grid; grid-template-columns: 1fr 1fr; height: 100%; min-height: 8mm; }
-td.split div span:first-child { border-right: 1px dashed var(--hair); }
-td.split div span { display: flex; align-items: flex-end; justify-content: center; font-size: 9px; color: var(--muted); padding-bottom: 1px; }
-tr.key th, tr.key td { border-width: 2px; border-color: var(--ir); }
-tr.key th { color: var(--ir); }
-.box { display: inline-block; width: 3.4mm; height: 3.4mm; border: 1px solid var(--rule); vertical-align: -2px; }
-.checks { margin-left: calc(1.6em + 8px); display: flex; flex-wrap: wrap; gap: 4px 18px; font-size: 12px; }
+th.row small { display: block; font-family: var(--mono); font-size: 9px; color: var(--muted); font-weight: 400; }
+td { height: 7.5mm; }
+td.l { text-align: left; }
+td.hint { color: var(--muted); font-size: 10px; }
+td.diag { background: var(--tint); }
+tr.key th, tr.key td { border-color: var(--ir); border-width: 1.5px; }
+.box { display: inline-block; width: 3.2mm; height: 3.2mm; border: 1px solid var(--rule); vertical-align: -2px; }
+td.pf { white-space: nowrap; font-size: 10px; color: var(--muted); }
+td.pf .box { margin: 0 2px 0 4px; }
+.checks { margin-left: calc(2.4em + 8px); display: flex; flex-wrap: wrap; gap: 3px 18px; font-size: 11.5px; }
 .checks label { display: inline-flex; gap: 5px; align-items: center; }
-.lines { margin-left: calc(1.6em + 8px); display: flex; flex-direction: column; }
-.lines i { border-bottom: 1px solid var(--hair); height: 7mm; }
-.pagebreak { break-before: page; }
-footer { border-top: 2px solid var(--rule); padding-top: 6px; display: flex; flex-direction: column; gap: 4px; break-inside: avoid; }
-footer h3 { font-size: 13px; }
-footer ul { margin: 0; padding-left: 1.2em; font-size: 12px; }
+.copy { margin-left: calc(2.4em + 8px); border: 1px solid var(--rule); height: 9mm; font-size: 9.5px; color: var(--muted); padding: 2px 5px; }
+footer { display: flex; flex-direction: column; gap: 6px; break-inside: avoid; }
+.sign { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px 18px; }
+@media (max-width: 520px) { .sign { grid-template-columns: minmax(0, 1fr); } }
 
-@page { size: A4; margin: 11mm 10mm; }
-@media print {
-  .sheet { padding: 0; max-width: none; gap: 11px; }
-  body { font-size: 12.5px; }
-}
+@page { size: A4; margin: 11mm 10mm 12mm; }
+@media print { .sheet { padding: 0; max-width: none; gap: 10px; } }
 </style>
 
 <div class="sheet">
   <header>
     <div class="titlerow">
-      <h1>巡线传感器测试记录表</h1>
-      <span class="tag">MECH368 · RevD · LTE-4206 + LTR-4206 · 4 路</span>
+      <h1>RevD 四路寻线台架测试</h1>
+      <span class="tagline">MECH 368 · RevD Y12 · 6 V 直供 · LTE-4206 + LTR-4206 · 400 孔面包板</span>
     </div>
     <div class="meta">
       <div class="field"><span>日期</span><i></i></div>
-      <div class="field"><span>测试人</span><i></i></div>
-      <div class="field"><span>传感器板编号</span><i></i></div>
-      <div class="field"><span>限流电阻</span><i>Ω</i></div>
-      <div class="field"><span>上拉电阻</span><i>kΩ</i></div>
-      <div class="field"><span>遮光热缩管</span><i>有 / 无</i></div>
-      <div class="field"><span>地面材质</span><i></i></div>
-      <div class="field"><span>黑线宽度</span><i>mm</i></div>
-      <div class="field"><span>RevD 板 / 车号</span><i></i></div>
+      <div class="field"><span>操作者</span><i></i></div>
+      <div class="field"><span>复核</span><i></i></div>
+      <div class="field"><span>车号 / 主板编号</span><i></i></div>
+      <div class="field"><span>固件分支 @ 提交</span><i></i></div>
+      <div class="field"><span>电池类型 / 空载电压</span><i>V</i></div>
+      <div class="field"><span>万用表型号</span><i></i></div>
+      <div class="field"><span>示波器型号（可选）</span><i></i></div>
+      <div class="field"><span>探头离地高度</span><i>mm</i></div>
+      <div class="field"><span>地面材料</span><i></i></div>
+      <div class="field"><span>黑带材料 / 宽度</span><i>mm</i></div>
+      <div class="field"><span>环境光</span><i>室内灯 / 日光 / …</i></div>
     </div>
   </header>
 
-  <h2><span class="part">第一部分</span>焊好后，先不接 RevD <small>万用表 + 3.3 V 电源</small></h2>
+  <div class="intro">
+    <div>
+      <h4>范围</h4>
+      <p>6 V 经总开关接 J1-1（REG5V）和 J1-3（RAW_AA），主板 F1 后的 VSW 由 J6-1 引到面包板 R+，只给发射管供电；J5-1 的 3.3 V 引到 L+，只给接收上拉供电。四对朝下的探头：左外、左内、右内、右外（按车前进方向定左右）。中央 J5-6（LC / Y2）留空。避障和电机运动不在本次范围内。</p>
+    </div>
+    <div>
+      <h4>两种读数，单位不同，不要混用</h4>
+      <ul>
+        <li><span class="u">V</span> <b>集电极原始电压</b>：万用表对 L- 测本路输出列。白底低、黑带高。</li>
+        <li><span class="u cnt">计数</span> <b>串口反射差值</b> <code>line=</code>：固件关灯、等 300 µs 采样，再开灯、等 300 µs 采样，取 max(关灯 ADC − 开灯 ADC, 0)。白底大、黑带小。12 位 ADC，按 3.3 V 满量程约 <b>0.806 mV / 计数</b>。</li>
+      </ul>
+    </div>
+    <div>
+      <h4>本文称呼</h4>
+      <ul>
+        <li>面包板图上的 R1–R8 写作 <b>BB-R1…BB-R8</b>；发射管、接收管按位置称呼（如"左外 LTE""左外 LTR"）。</li>
+        <li>主板元件保留原编号：<b>主板 Q1</b> = AO3400 发射开关管，<b>主板 R5</b> = IREN 栅极电阻，主板 D1–D4 是指示灯。面包板图里的 D1–D4、Q1–Q4 与它们重名。</li>
+        <li>LTR-4206：①脚 = 发射极 E，②脚 = 集电极 C，封装法兰平边对应 C（依据交接说明所引的厂家封装图）。</li>
+      </ul>
+    </div>
+    <div>
+      <h4>标记</h4>
+      <ul>
+        <li><span class="prop">拟定</span> 的门限是本文提出的验收建议，不是固件或数据手册给出的硬性要求，首车测完后可修订。</li>
+        <li>没有标"拟定"的判定依据来自电路本身或固件代码（<code>config.h</code>、<code>sensors.cpp</code>、<code>line.cpp</code>）。</li>
+        <li>所有实测值、通过情况留空，现场填写。</li>
+      </ul>
+    </div>
+    <div class="caution">
+      <h4>开始前</h4>
+      <p>拔下两台电机的线束。全程不要让 R+（约 6 V）碰到 L+（3.3 V）或任何输出列：6 V 进入 3.3 V 网络会损坏 Nano 或主板多路器 U3。每次改线前先关总开关。</p>
+    </div>
+  </div>
 
-  <section class="step">
-    <div class="stephead"><span class="num">1</span><h3>目检和通断</h3></div>
-    <p class="how">打勾表示检查通过。信号线对 3V3、GND、IRK1 都不能短路；每个发射管要有自己的限流电阻；LTE（发射）和 LTR（接收）没有装反。</p>
+  <!-- ───────────── 1 ───────────── -->
+  <h2><span class="sec">1</span>断电验线 <small>总开关断开、USB 拔掉、电机线束拔掉</small></h2>
+
+  <section class="item">
+    <div class="ihead"><span class="num">1-1</span><h3>面包板单独检查（线束未插）</h3></div>
+    <dl class="spec">
+      <dt>仪器</dt><dd>数字万用表：电阻档、二极管档、通断档。</dd>
+      <dt>探针</dt><dd>按下表"红 → 黑"位置。线束未插时 E26、A3、A5、A8、A10 是空孔，可直接插表笔。</dd>
+      <dt>步骤</dt><dd><ol><li>按表逐项测量，读数稳定后记录。</li><li>测接收管时用手或黑布把四个 LTR 遮住；最后一项用手机电筒直照该路 LTR 再读一次。</li></ol></dd>
+      <dt>预期</dt><dd>见表。相邻两路输出之间应约 20 kΩ：它们经各自的 10 kΩ 上拉在 L+ 上串联，不是开路。</dd>
+      <dt>判定</dt><dd>电阻 ±5% 以内、二极管正向有压降而反向 OL、三条侧轨两两不通，即通过。</dd>
+      <dt>异常处置</dt><dd>R+ 与 L+ 或输出列相通：立即停止，找出跨轨的元件或跳线。LTE 反向也有压降：LED 装反。某路 LTR 在电筒下读数变化明显小于其他三路：检查 C、E 是否装反。</dd>
+    </dl>
     <div class="tw"><table>
-      <thead><tr><th>通道</th><th>信号≠3V3</th><th>信号≠GND</th><th>信号≠IRK1</th><th>独立限流</th><th>LTE / LTR 位置正确</th></tr></thead>
+      <thead><tr><th>测点（红 → 黑）</th><th>档位</th><th>预期</th><th>实测</th><th>判定</th></tr></thead>
       <tbody>
-        <tr><th class="row">L2 左外</th><td><span class="box"></span></td><td><span class="box"></span></td><td><span class="box"></span></td><td><span class="box"></span></td><td><span class="box"></span></td></tr>
-        <tr><th class="row">L1 左内</th><td><span class="box"></span></td><td><span class="box"></span></td><td><span class="box"></span></td><td><span class="box"></span></td><td><span class="box"></span></td></tr>
-        <tr><th class="row">R1S 右内</th><td><span class="box"></span></td><td><span class="box"></span></td><td><span class="box"></span></td><td><span class="box"></span></td><td><span class="box"></span></td></tr>
-        <tr><th class="row">R2S 右外</th><td><span class="box"></span></td><td><span class="box"></span></td><td><span class="box"></span></td><td><span class="box"></span></td><td><span class="box"></span></td></tr>
+        <tr class="key"><th class="row">R+ ↔ L+</th><td>电阻</td><td class="hint">OL（不通）</td><td></td><td class="pf">过<span class="box"></span>否<span class="box"></span></td></tr>
+        <tr class="key"><th class="row">R+ ↔ A3 / A5 / A8 / A10（各测一次）</th><td>电阻</td><td class="hint">四次都 OL</td><td></td><td class="pf">过<span class="box"></span>否<span class="box"></span></td></tr>
+        <tr><th class="row">R+ ↔ L-</th><td>电阻</td><td class="hint">OL（阴极列未接主板）</td><td></td><td class="pf">过<span class="box"></span>否<span class="box"></span></td></tr>
+        <tr><th class="row">L+ ↔ L-（LTR 遮光）</th><td>电阻</td><td class="hint">远大于 10 kΩ <span class="prop">拟定 &gt;100 kΩ</span></td><td></td><td class="pf">过<span class="box"></span>否<span class="box"></span></td></tr>
+        <tr><th class="row">A3 ↔ A5 · A5 ↔ A8 · A8 ↔ A10</th><td>电阻</td><td class="hint">各约 20 kΩ</td><td></td><td class="pf">过<span class="box"></span>否<span class="box"></span></td></tr>
+      </tbody>
+    </table></div>
+    <div class="tw"><table>
+      <thead><tr><th>逐路</th><th>BB 220 Ω<br>R+ ↔ H列</th><th>LTE 正向<br>二极管档 H列 → E26</th><th>LTE 反向<br>E26 → H列</th><th>BB 10 kΩ（遮光）<br>L+ ↔ A列</th><th>LTR 遮光 / 电筒<br>A列 → L-</th><th>判定</th></tr></thead>
+      <tbody>
+        <tr><td class="hint">预期</td><td class="hint">209–231 Ω</td><td class="hint">有压降 <span class="prop">拟定 0.9–1.4 V</span></td><td class="hint">OL</td><td class="hint">9.5–10.5 kΩ</td><td class="hint">遮光很大，电筒下明显降低</td><td></td></tr>
+        <tr><th class="row">左外<small>H26 · A3 · BB-R1/R5</small></th><td></td><td></td><td></td><td></td><td>/</td><td class="pf">过<span class="box"></span>否<span class="box"></span></td></tr>
+        <tr><th class="row">左内<small>H27 · A5 · BB-R2/R6</small></th><td></td><td></td><td></td><td></td><td>/</td><td class="pf">过<span class="box"></span>否<span class="box"></span></td></tr>
+        <tr><th class="row">右内<small>H28 · A8 · BB-R3/R7</small></th><td></td><td></td><td></td><td></td><td>/</td><td class="pf">过<span class="box"></span>否<span class="box"></span></td></tr>
+        <tr><th class="row">右外<small>H29 · A10 · BB-R4/R8</small></th><td></td><td></td><td></td><td></td><td>/</td><td class="pf">过<span class="box"></span>否<span class="box"></span></td></tr>
       </tbody>
     </table></div>
   </section>
 
-  <section class="step">
-    <div class="stephead"><span class="num">2</span><h3>发射管电流</h3></div>
-    <p class="how">阴极<b>直接接 GND</b>（不经过 Q1），量限流电阻两端电压。电流 = 电压 ÷ 电阻。100 Ω 时 <b>1.7–2.1 V</b>（17–21 mA）为正常；接近 0 V 说明 LED 接反或断路。</p>
+  <section class="item">
+    <div class="ihead"><span class="num">1-2</span><h3>主板单独检查（面包板线束未插，Nano 已装）</h3></div>
+    <dl class="spec">
+      <dt>仪器</dt><dd>数字万用表：电阻档、通断档。</dd>
+      <dt>探针</dt><dd>主板接插件引脚。J5 不便插表笔时，用板边 J15（与 J5 同网络、同针序）、J16（与 J6 同网络、同针序）的镀通孔。</dd>
+      <dt>步骤</dt><dd><ol><li>电源网络对地：表笔接上后等读数稳定（板上 470 µF 电容充电，读数会逐渐升高）。</li><li>再测 F1、SB1 两处导通。</li></ol></dd>
+      <dt>预期</dt><dd>电源对地读数逐渐升高、稳定在 kΩ 级以上；F1、SB1 接近 0 Ω。</dd>
+      <dt>判定</dt><dd>任何电源对地稳定读数 &lt;10 Ω <span class="prop">拟定</span> 判为短路；F1、SB1 导通即通过。</dd>
+      <dt>异常处置</dt><dd>电源短路：拔下 Nano 和 DRV8833 模块逐个排查。SB1 不通：补焊 0 Ω 跳线，否则发射管永远不亮。</dd>
+    </dl>
     <div class="tw"><table>
-      <thead><tr><th>通道</th><th>电阻两端电压 (V)</th><th>电流 (mA)</th><th>手机摄像头看到紫光</th></tr></thead>
+      <thead><tr><th>测点</th><th>网络</th><th>预期</th><th>实测</th><th>判定</th></tr></thead>
       <tbody>
-        <tr><th class="row">L2</th><td></td><td></td><td><span class="box"></span></td></tr>
-        <tr><th class="row">L1</th><td></td><td></td><td><span class="box"></span></td></tr>
-        <tr><th class="row">R1S</th><td></td><td></td><td><span class="box"></span></td></tr>
-        <tr><th class="row">R2S</th><td></td><td></td><td><span class="box"></span></td></tr>
+        <tr><th class="row">J1-1 ↔ J1-2</th><td>REG5V ↔ GND</td><td class="hint">不短路</td><td></td><td class="pf">过<span class="box"></span>否<span class="box"></span></td></tr>
+        <tr><th class="row">J6-1 ↔ J6-3</th><td>VSW ↔ GND</td><td class="hint">不短路</td><td></td><td class="pf">过<span class="box"></span>否<span class="box"></span></td></tr>
+        <tr><th class="row">J5-1 ↔ J5-2</th><td>3V3 ↔ GND</td><td class="hint">不短路</td><td></td><td class="pf">过<span class="box"></span>否<span class="box"></span></td></tr>
+        <tr class="key"><th class="row">J6-1 ↔ J5-1</th><td>VSW ↔ 3V3</td><td class="hint">不短路</td><td></td><td class="pf">过<span class="box"></span>否<span class="box"></span></td></tr>
+        <tr><th class="row">J1-1 ↔ J6-1</th><td>经 F1</td><td class="hint">≈0 Ω</td><td></td><td class="pf">过<span class="box"></span>否<span class="box"></span></td></tr>
+        <tr><th class="row">SB1 两端</th><td>IRK ↔ IRK1</td><td class="hint">≈0 Ω</td><td></td><td class="pf">过<span class="box"></span>否<span class="box"></span></td></tr>
       </tbody>
     </table></div>
   </section>
 
-  <section class="step">
-    <div class="stephead"><span class="num">3</span><h3>接收管输出电压</h3></div>
-    <p class="how">量信号脚对 GND。遮住应接近 3.3 V；LED 亮、对白纸应明显降低；对黑胶带应接近高电平。<b>黑白差越大越好</b>。白纸降不下去 → 加大上拉（22 k / 47 k）；黑胶带也被拉低 → 减小上拉。怎么照都不变 → 接收管 C、E 可能接反。</p>
+  <section class="item">
+    <div class="ihead"><span class="num">1-3</span><h3>插上线束后的导通（仍断电）</h3></div>
+    <dl class="spec">
+      <dt>仪器</dt><dd>数字万用表：通断档、电阻档。</dd>
+      <dt>探针</dt><dd>一端在主板 J15 / J16 镀通孔，另一端在面包板空孔。输出列下半区的 D 孔（D3、D5、D8、D10）是空的，可插表笔；第 26 列下半区已插满，测元件引脚。</dd>
+      <dt>步骤</dt><dd>按面包板图第 2 页的线束接好：J5-1→L+04，J5-2→L-04，J5-3→E26，J5-4→A3，J5-5→A5，J5-7→A8，J5-8→A10，J6-1→R+17，J6-3→L-21。J5-6 不接线。逐项测下表。</dd>
+      <dt>预期</dt><dd>对应点导通（≈0 Ω）；相邻信号之间约 20 kΩ，不应为 0。</dd>
+      <dt>判定</dt><dd>全部对应导通、相邻不短路即通过。</dd>
+      <dt>异常处置</dt><dd>某路不通：查 XH 端子压接和面包板插深。相邻为 0 Ω：两根线插进了同一列。</dd>
+    </dl>
     <div class="tw"><table>
-      <thead><tr><th>通道</th><th>遮住 (V)</th><th>白纸 (V)</th><th>黑胶带 (V)</th><th>黑白差 = 黑 − 白 (V)</th></tr></thead>
+      <thead><tr><th>主板端</th><th>面包板端</th><th>预期</th><th>实测</th><th>判定</th><th>主板端</th><th>面包板端</th><th>预期</th><th>实测</th><th>判定</th></tr></thead>
       <tbody>
-        <tr><th class="row">L2</th><td></td><td></td><td></td><td></td></tr>
-        <tr><th class="row">L1</th><td></td><td></td><td></td><td></td></tr>
-        <tr><th class="row">R1S</th><td></td><td></td><td></td><td></td></tr>
-        <tr><th class="row">R2S</th><td></td><td></td><td></td><td></td></tr>
+        <tr><th class="row">J15-1 3V3</th><td>L+ 轨</td><td class="hint">≈0 Ω</td><td></td><td class="pf"><span class="box"></span></td><th class="row">J15-4 L2</th><td>D3</td><td class="hint">≈0 Ω</td><td></td><td class="pf"><span class="box"></span></td></tr>
+        <tr><th class="row">J15-2 GND</th><td>L- 轨</td><td class="hint">≈0 Ω</td><td></td><td class="pf"><span class="box"></span></td><th class="row">J15-5 L1</th><td>D5</td><td class="hint">≈0 Ω</td><td></td><td class="pf"><span class="box"></span></td></tr>
+        <tr><th class="row">J15-3 IRK1</th><td>26 列阴极引脚</td><td class="hint">≈0 Ω</td><td></td><td class="pf"><span class="box"></span></td><th class="row">J15-7 R1S</th><td>D8</td><td class="hint">≈0 Ω</td><td></td><td class="pf"><span class="box"></span></td></tr>
+        <tr><th class="row">J16-1 VSW</th><td>R+ 轨</td><td class="hint">≈0 Ω</td><td></td><td class="pf"><span class="box"></span></td><th class="row">J15-8 R2S</th><td>D10</td><td class="hint">≈0 Ω</td><td></td><td class="pf"><span class="box"></span></td></tr>
+        <tr><th class="row">J16-3 GND</th><td>L- 轨</td><td class="hint">≈0 Ω</td><td></td><td class="pf"><span class="box"></span></td><th class="row">J15-4 L2</th><td>D5（相邻路）</td><td class="hint">≈20 kΩ</td><td></td><td class="pf"><span class="box"></span></td></tr>
+      </tbody>
+    </table></div>
+    <div class="checks"><label><span class="box"></span> J5-6（LC）未接线</label><label><span class="box"></span> 两台电机线束已拔下</label></div>
+  </section>
+
+  <!-- ───────────── 2 ───────────── -->
+  <h2><span class="sec">2</span>电源检查</h2>
+
+  <section class="item">
+    <div class="ihead"><span class="num">2-1</span><h3>主板独立上电（面包板线束拔下）</h3></div>
+    <dl class="spec">
+      <dt>仪器</dt><dd>数字万用表，直流电压档。</dd>
+      <dt>探针</dt><dd>黑表笔固定在 J6-3（GND）；红表笔依次接 J1-3、J6-1、J5-1（或 J16-1、J15-1）。</dd>
+      <dt>步骤</dt><dd><ol><li>拔下面包板线束，USB 不插。</li><li>打开总开关，看主板 POWER 灯。</li><li>依次读三个电压。</li></ol></dd>
+      <dt>预期</dt><dd>J1-3（RAW_AA）≈ 电池电压；J6-1（VSW）≈ 电池电压（F1 压降很小）；J5-1 ≈ 3.3 V（Nano 板上稳压）。</dd>
+      <dt>判定</dt><dd>VSW 5.0–6.6 V，3V3 3.20–3.40 V <span class="prop">拟定</span>；POWER 灯亮。</dd>
+      <dt>异常处置</dt><dd>VSW 为 0：查总开关、J1 线序、F1。3V3 为 0 而 VSW 正常：查 D5 和 Nano VIN。3V3 明显偏高：立即断电，查 VSW 是否窜到 3V3。</dd>
+    </dl>
+    <div class="tw"><table>
+      <thead><tr><th>测点（对 J6-3）</th><th>预期</th><th>实测 (V)</th><th>判定</th></tr></thead>
+      <tbody>
+        <tr><th class="row">J1-3 RAW_AA</th><td class="hint">≈ 电池电压</td><td></td><td class="pf">过<span class="box"></span>否<span class="box"></span></td></tr>
+        <tr><th class="row">J6-1 VSW</th><td class="hint">5.0–6.6 V <span class="prop">拟定</span></td><td></td><td class="pf">过<span class="box"></span>否<span class="box"></span></td></tr>
+        <tr><th class="row">J5-1 3V3</th><td class="hint">3.20–3.40 V <span class="prop">拟定</span></td><td></td><td class="pf">过<span class="box"></span>否<span class="box"></span></td></tr>
+      </tbody>
+    </table></div>
+    <div class="checks"><label><span class="box"></span> POWER 灯亮</label></div>
+  </section>
+
+  <section class="item">
+    <div class="ihead"><span class="num">2-2</span><h3>接入面包板后复测</h3></div>
+    <dl class="spec">
+      <dt>仪器</dt><dd>数字万用表，直流电压档。</dd>
+      <dt>探针</dt><dd>黑表笔接面包板 L- 轨远端空孔 L-24；红表笔接 R+24、L+24（25 号孔已被侧轨跳线占用），再在主板 J6-1、J5-1 各读一次作对比。</dd>
+      <dt>步骤</dt><dd><ol><li>关总开关，插上 1-3 已验过的线束。</li><li>开总开关，读下表。</li></ol></dd>
+      <dt>预期</dt><dd>面包板 R+ ≈ 主板 VSW，L+ ≈ 主板 3V3；R+ 明显高于 L+（约 2.7 V）说明两条红轨没有接反。</dd>
+      <dt>判定</dt><dd>面包板与主板读数之差 ≤0.1 V <span class="prop">拟定</span>，且 R+ &gt; L+。</dd>
+      <dt>异常处置</dt><dd>L+ 读到约 6 V：两条红轨接反，立即断电。压差偏大：查侧轨跳线 W1、W2、W3 和线束接触。</dd>
+    </dl>
+    <div class="tw"><table>
+      <thead><tr><th>测点</th><th>主板读数 (V)</th><th>面包板读数 (V)</th><th>差值 (V)</th><th>判定</th></tr></thead>
+      <tbody>
+        <tr><th class="row">VSW：J6-1 / R+24</th><td></td><td></td><td></td><td class="pf">过<span class="box"></span>否<span class="box"></span></td></tr>
+        <tr><th class="row">3V3：J5-1 / L+24</th><td></td><td></td><td></td><td class="pf">过<span class="box"></span>否<span class="box"></span></td></tr>
       </tbody>
     </table></div>
   </section>
 
-  <section class="step">
-    <div class="stephead"><span class="num">4</span><h3>高度扫描</h3></div>
-    <p class="how">在每个高度重复第 3 步的白纸、黑胶带两项，每格左边记白、右边记黑。选黑白差最大的高度做支架（CAD 里离地 35–39 mm，太高）。</p>
-    <div class="tw"><table>
-      <thead><tr><th>离地高度</th><th>L2 白 | 黑</th><th>L1 白 | 黑</th><th>R1S 白 | 黑</th><th>R2S 白 | 黑</th></tr></thead>
-      <tbody>
-        <tr><th class="row">3 mm</th><td class="split"><div><span></span><span></span></div></td><td class="split"><div><span></span><span></span></div></td><td class="split"><div><span></span><span></span></div></td><td class="split"><div><span></span><span></span></div></td></tr>
-        <tr><th class="row">5 mm</th><td class="split"><div><span></span><span></span></div></td><td class="split"><div><span></span><span></span></div></td><td class="split"><div><span></span><span></span></div></td><td class="split"><div><span></span><span></span></div></td></tr>
-        <tr><th class="row">8 mm</th><td class="split"><div><span></span><span></span></div></td><td class="split"><div><span></span><span></span></div></td><td class="split"><div><span></span><span></span></div></td><td class="split"><div><span></span><span></span></div></td></tr>
-        <tr><th class="row">10 mm</th><td class="split"><div><span></span><span></span></div></td><td class="split"><div><span></span><span></span></div></td><td class="split"><div><span></span><span></span></div></td><td class="split"><div><span></span><span></span></div></td></tr>
-        <tr><th class="row">____ mm</th><td class="split"><div><span></span><span></span></div></td><td class="split"><div><span></span><span></span></div></td><td class="split"><div><span></span><span></span></div></td><td class="split"><div><span></span><span></span></div></td></tr>
-      </tbody>
-    </table></div>
-    <div class="checks"><label>选定高度 ______ mm</label><label>选定上拉 ______ kΩ</label></div>
+  <section class="item">
+    <div class="ihead"><span class="num">2-3</span><h3>上传并核对四路固件</h3></div>
+    <dl class="spec">
+      <dt>仪器</dt><dd>电脑（Arduino IDE 或 arduino-cli，板型 Nano 33 BLE），USB 线，串口监视器 115200。</dd>
+      <dt>探针</dt><dd>无。</dd>
+      <dt>步骤</dt><dd><ol>
+        <li>打开 <code>firmware/revd/CarMain/CarMain.ino</code>，在 <code>config.h</code> 核对：<code>BOARD BOARD_REVD</code>、<code>NUM_LINE 4</code>、<code>LINE_SRC = {0, 1, 3, 4}</code>、<code>SENSOR_ACTIVE_LOW 1</code>、<code>LINE_IS_DARK 1</code>。<b>main 和 PR #6 上 RevD 仍默认 5 路</b>；分支 <code>claude/nifty-newton-4q8z0w</code> 自提交 fb47c4d 起已是 4 路。</li>
+        <li>上传。打开串口监视器，发 <code>s</code> 打开周期打印。</li>
+      </ol></dd>
+      <dt>预期</dt><dd>每 200 ms 一行，<code>line=</code> 后面<b>正好 4 个数</b>；<code>vbat=</code> 接近 J1-3 实测电压。<code>obs=</code> 的避障读数本次不看（J6 的 OBSL/OBSR 未接）。</dd>
+      <dt>判定</dt><dd>打印 4 个数即证明实际上传的是四路配置。打印 5 个数判为失败。</dd>
+      <dt>异常处置</dt><dd>5 个数：改 <code>config.h</code> 后重新上传。无输出：确认波特率 115200，并发过一次 <code>s</code>。</dd>
+    </dl>
+    <div class="checks"><label><span class="box"></span> config.h 五项已核对</label><label><span class="box"></span> line= 后正好 4 个数</label><label>vbat= ______ V</label></div>
   </section>
 
-  <section class="step">
-    <div class="stephead"><span class="num">5</span><h3>串扰</h3></div>
-    <p class="how">所有 LED 都亮，把这一路接收管对准黑胶带，其余探头对白纸。输出应保持高电平；被拉低说明旁边 LED 的光从侧面漏进来，给接收管套黑色热缩管后再测。</p>
+  <!-- ───────────── 3 ───────────── -->
+  <h2><span class="sec">3</span>单路黑白响应</h2>
+
+  <section class="item">
+    <div class="ihead"><span class="num">3-1</span><h3>发射管电流（常亮测法）</h3></div>
+    <dl class="spec">
+      <dt>仪器</dt><dd>数字万用表，直流电压档；手机摄像头（看红外光）。</dd>
+      <dt>探针</dt><dd>红表笔 R+ 轨，黑表笔本路 LTE 阳极所在列的空孔（F26–I29 中未插元件的孔），即量 BB 220 Ω 两端电压。</dd>
+      <dt>步骤</dt><dd><ol>
+        <li><b>为什么要常亮</b>：固件每 10 ms 只点亮约 0.5 ms，万用表读到的是时间平均值，接近灭灯值。</li>
+        <li>关总开关。把 J5-3 那根线从 E26 拔出（线头悬空、包好），用一根跳线把 E26 接到 L- 轨空孔。发射管不经主板 Q1，直接常亮。</li>
+        <li>开总开关，逐路读电阻两端电压，用手机摄像头看四颗 LTE 是否都发光。</li>
+        <li>保持常亮状态，直接进入 3-2。</li>
+      </ol></dd>
+      <dt>预期</dt><dd>电阻两端 ≈ VSW − LED 正向压降。VSW 6.0 V、压降约 1.2 V 时约 4.8 V，电流 ≈ 4.8 V ÷ 220 Ω ≈ 22 mA，电阻功耗约 0.105 W（低于 ¼ W）。</dd>
+      <dt>判定</dt><dd>电流 16–25 mA（对应 VSW 5.0–6.6 V），四路之间相差 ≤2 mA <span class="prop">拟定</span>；四颗都发光。</dd>
+      <dt>异常处置</dt><dd>读数 ≈ 0：本路 LED 开路或装反（回看 1-1）。读数 ≈ VSW：LED 短路。四路明显不一：查电阻色环。</dd>
+    </dl>
     <div class="tw"><table>
-      <thead><tr><th>通道</th><th>对黑胶带时输出 (V)</th><th>被拉低</th><th>加热缩管后 (V)</th></tr></thead>
+      <thead><tr><th>通道</th><th>BB 220 Ω 两端 (V)</th><th>电流 = V ÷ 220 (mA)</th><th>摄像头可见</th><th>判定</th></tr></thead>
       <tbody>
-        <tr><th class="row">L2</th><td></td><td><span class="box"></span></td><td></td></tr>
-        <tr><th class="row">L1</th><td></td><td><span class="box"></span></td><td></td></tr>
-        <tr><th class="row">R1S</th><td></td><td><span class="box"></span></td><td></td></tr>
-        <tr><th class="row">R2S</th><td></td><td><span class="box"></span></td><td></td></tr>
+        <tr><th class="row">左外<small>BB-R1 · H26</small></th><td></td><td></td><td><span class="box"></span></td><td class="pf">过<span class="box"></span>否<span class="box"></span></td></tr>
+        <tr><th class="row">左内<small>BB-R2 · H27</small></th><td></td><td></td><td><span class="box"></span></td><td class="pf">过<span class="box"></span>否<span class="box"></span></td></tr>
+        <tr><th class="row">右内<small>BB-R3 · H28</small></th><td></td><td></td><td><span class="box"></span></td><td class="pf">过<span class="box"></span>否<span class="box"></span></td></tr>
+        <tr><th class="row">右外<small>BB-R4 · H29</small></th><td></td><td></td><td><span class="box"></span></td><td class="pf">过<span class="box"></span>否<span class="box"></span></td></tr>
+      </tbody>
+    </table></div>
+    <p style="margin:0 0 0 calc(2.4em + 8px);font-size:10.5px;color:var(--muted)">可选的示波器测法（不改线、看脉冲中的真实值）：台式接地示波器两个探头的地夹都夹公共地，CH1、CH2 分别接本路 220 Ω 两端，用 D11 上升沿触发，看 CH1 − CH2 在点亮期间的差值，再除以 220 Ω。</p>
+  </section>
+
+  <section class="item">
+    <div class="ihead"><span class="num">3-2</span><h3>集电极原始电压 <span class="u">V</span></h3></div>
+    <dl class="spec">
+      <dt>仪器</dt><dd>数字万用表，直流电压档；白纸、黑带；固定高度的垫块。</dd>
+      <dt>探针</dt><dd>黑表笔 L- 轨；红表笔本路输出列空孔 D3 / D5 / D8 / D10。</dd>
+      <dt>步骤</dt><dd><ol>
+        <li><b>亮灯</b>（3-1 的常亮接法）：探头在记录的高度，先对白纸、再对黑带，逐路读电压。</li>
+        <li><b>灭灯</b>：关总开关，拔掉 E26 到 L- 的跳线，J5-3 先不插回，开总开关。此时发射管不会亮，再逐路读白纸、黑带。</li>
+        <li>关总开关，<b>把 J5-3 插回 E26</b>，再进行 3-3。</li>
+        <li>同一高度、同一照明下再做一次，填"复测"行。</li>
+      </ol></dd>
+      <dt>预期</dt><dd>灭灯时白、黑都接近 3.3 V（只有环境光）；亮灯时白纸明显低于黑带。</dd>
+      <dt>判定</dt><dd>亮灯"黑 − 白" ≥0.16 V，相当于固件标定下限 200 计数（200 × 0.806 mV）。建议 ≥0.8 V <span class="prop">拟定</span>，留足余量。</dd>
+      <dt>异常处置</dt><dd>白纸降不下去：探头太高、上拉偏小（可试 22 kΩ / 47 kΩ）或 LTR 的 C、E 装反。灭灯时也远低于 3.3 V：环境光太强，加遮光罩。黑带也被拉得很低：上拉偏大，或相邻 LED 侧向漏光。</dd>
+    </dl>
+    <div class="tw"><table>
+      <thead><tr><th>通道</th><th>次</th><th>灭灯·白 (V)</th><th>灭灯·黑 (V)</th><th>亮灯·白 (V)</th><th>亮灯·黑 (V)</th><th>亮灯 黑 − 白 (V)</th><th>判定</th></tr></thead>
+      <tbody>
+        <tr><th class="row" rowspan="2">左外<small>A3 · L2 / Y0</small></th><td class="hint">1</td><td></td><td></td><td></td><td></td><td></td><td class="pf">过<span class="box"></span>否<span class="box"></span></td></tr>
+        <tr><td class="hint">复测</td><td></td><td></td><td></td><td></td><td></td><td class="pf">过<span class="box"></span>否<span class="box"></span></td></tr>
+        <tr><th class="row" rowspan="2">左内<small>A5 · L1 / Y1</small></th><td class="hint">1</td><td></td><td></td><td></td><td></td><td></td><td class="pf">过<span class="box"></span>否<span class="box"></span></td></tr>
+        <tr><td class="hint">复测</td><td></td><td></td><td></td><td></td><td></td><td class="pf">过<span class="box"></span>否<span class="box"></span></td></tr>
+        <tr><th class="row" rowspan="2">右内<small>A8 · R1S / Y3</small></th><td class="hint">1</td><td></td><td></td><td></td><td></td><td></td><td class="pf">过<span class="box"></span>否<span class="box"></span></td></tr>
+        <tr><td class="hint">复测</td><td></td><td></td><td></td><td></td><td></td><td class="pf">过<span class="box"></span>否<span class="box"></span></td></tr>
+        <tr><th class="row" rowspan="2">右外<small>A10 · R2S / Y4</small></th><td class="hint">1</td><td></td><td></td><td></td><td></td><td></td><td class="pf">过<span class="box"></span>否<span class="box"></span></td></tr>
+        <tr><td class="hint">复测</td><td></td><td></td><td></td><td></td><td></td><td class="pf">过<span class="box"></span>否<span class="box"></span></td></tr>
+      </tbody>
+    </table></div>
+    <div class="checks"><label><span class="box"></span> 已拆除 E26→L- 跳线</label><label><span class="box"></span> J5-3 已插回 E26</label><label>本项高度 ______ mm</label></div>
+  </section>
+
+  <section class="item">
+    <div class="ihead"><span class="num">3-3</span><h3>串口反射差值 <span class="u cnt">计数</span></h3></div>
+    <dl class="spec">
+      <dt>仪器</dt><dd>串口监视器 115200；白纸、能同时盖住四个探头的黑卡或黑带。</dd>
+      <dt>探针</dt><dd>无，读串口 <code>line=</code> 的四个数，顺序为 左外 左内 右内 右外。</dd>
+      <dt>步骤</dt><dd><ol>
+        <li>确认 J5-3 已插回 E26，固件正常脉冲点亮。发 <code>s</code> 打开打印。</li>
+        <li>与 3-2 相同高度和照明。四个探头都对白纸，抄一行；都对黑带，抄一行。</li>
+        <li>参考值 = (3-2 灭灯·白 − 亮灯·白) ÷ 0.000806，填进最后一列对照。</li>
+      </ol></dd>
+      <dt>预期</dt><dd>白纸读数大，黑带读数小；白纸读数与参考值同一量级（多路器、采样时刻会带来偏差，仅作对照）。</dd>
+      <dt>判定</dt><dd>每路"白 − 黑" ≥200 计数（固件标定下限）；建议 ≥1000 <span class="prop">拟定</span>。</dd>
+      <dt>异常处置</dt><dd>四路都接近 0：J5-3 没插回，或 SB1 / 主板 Q1 不通。某一路恒为 0：本路线束或多路器通道不通。数值远小于参考值：发射管点亮后 300 µs 内输出尚未稳定，可用示波器看 D11 上升沿后的输出波形。</dd>
+    </dl>
+    <div class="tw"><table>
+      <thead><tr><th>通道</th><th>次</th><th>白纸 line</th><th>黑带 line</th><th>白 − 黑</th><th>参考值（由 3-2 换算）</th><th>判定</th></tr></thead>
+      <tbody>
+        <tr><th class="row" rowspan="2">左外 line[0]</th><td class="hint">1</td><td></td><td></td><td></td><td></td><td class="pf">过<span class="box"></span>否<span class="box"></span></td></tr>
+        <tr><td class="hint">复测</td><td></td><td></td><td></td><td></td><td class="pf">过<span class="box"></span>否<span class="box"></span></td></tr>
+        <tr><th class="row" rowspan="2">左内 line[1]</th><td class="hint">1</td><td></td><td></td><td></td><td></td><td class="pf">过<span class="box"></span>否<span class="box"></span></td></tr>
+        <tr><td class="hint">复测</td><td></td><td></td><td></td><td></td><td class="pf">过<span class="box"></span>否<span class="box"></span></td></tr>
+        <tr><th class="row" rowspan="2">右内 line[2]</th><td class="hint">1</td><td></td><td></td><td></td><td></td><td class="pf">过<span class="box"></span>否<span class="box"></span></td></tr>
+        <tr><td class="hint">复测</td><td></td><td></td><td></td><td></td><td class="pf">过<span class="box"></span>否<span class="box"></span></td></tr>
+        <tr><th class="row" rowspan="2">右外 line[3]</th><td class="hint">1</td><td></td><td></td><td></td><td></td><td class="pf">过<span class="box"></span>否<span class="box"></span></td></tr>
+        <tr><td class="hint">复测</td><td></td><td></td><td></td><td></td><td class="pf">过<span class="box"></span>否<span class="box"></span></td></tr>
       </tbody>
     </table></div>
   </section>
 
-  <h2><span class="part">第二部分</span>接上 RevD，刷 CarMain <small>分支 claude/nifty-newton-4q8z0w（4 路配置只在这个分支上）</small></h2>
+  <!-- ───────────── 4 ───────────── -->
+  <h2><span class="sec">4</span>四路顺序核对 <span class="u cnt">计数</span></h2>
 
-  <section class="step">
-    <div class="stephead"><span class="num">6</span><h3>接线和上电</h3></div>
-    <p class="how">J5（或 J15，针序相同）。<b>第 6 脚 LC 空着</b>，固件不读这一路。</p>
+  <section class="item">
+    <div class="ihead"><span class="num">4-1</span><h3>逐个遮黑，核对 line= 顺序</h3></div>
+    <dl class="spec">
+      <dt>仪器</dt><dd>串口监视器 115200；白纸；一条窄黑带（只盖住一个探头）。</dd>
+      <dt>探针</dt><dd>无，读 <code>line=</code>。</dd>
+      <dt>步骤</dt><dd><ol>
+        <li>四个探头都对白纸，抄一行。</li>
+        <li>从车尾朝前看，把黑带依次放到左外、左内、右内、右外探头下，每次抄一行。</li>
+        <li>再把黑带从左向右慢慢滑过全部探头，观察最小值是否依次从第 1 个数移到第 4 个数。</li>
+      </ol></dd>
+      <dt>预期</dt><dd>黑带在哪个探头下，那一行里对应位置的数最小（灰底格）。</dd>
+      <dt>判定</dt><dd>四行的最小值都落在灰底格，滑动时最小值按 1→2→3→4 移动。</dd>
+      <dt>异常处置</dt><dd>两路对调：先查线束是否插错列（J5-4→A3、J5-5→A5、J5-7→A8、J5-8→A10）；线束无误再改 <code>LINE_SRC</code>。左右整体颠倒：确认是从车尾朝前看。</dd>
+    </dl>
     <div class="tw"><table>
-      <thead><tr><th>J5 脚</th><th>1</th><th>2</th><th>3</th><th>4</th><th>5</th><th>6</th><th>7</th><th>8</th></tr></thead>
+      <thead><tr><th>黑带位置</th><th>line[0] 左外</th><th>line[1] 左内</th><th>line[2] 右内</th><th>line[3] 右外</th><th>判定</th></tr></thead>
       <tbody>
-        <tr><th class="row">信号</th><td class="hint">3V3</td><td class="hint">GND</td><td class="hint">IRK1</td><td class="hint">L2</td><td class="hint">L1</td><td class="hint">LC 空</td><td class="hint">R1S</td><td class="hint">R2S</td></tr>
-        <tr><th class="row">已接好</th><td><span class="box"></span></td><td><span class="box"></span></td><td><span class="box"></span></td><td><span class="box"></span></td><td><span class="box"></span></td><td><span class="box"></span></td><td><span class="box"></span></td><td><span class="box"></span></td></tr>
+        <tr><th class="row">全白</th><td></td><td></td><td></td><td></td><td class="hint">参考行</td></tr>
+        <tr><th class="row">左外下</th><td class="diag"></td><td></td><td></td><td></td><td class="pf">过<span class="box"></span>否<span class="box"></span></td></tr>
+        <tr><th class="row">左内下</th><td></td><td class="diag"></td><td></td><td></td><td class="pf">过<span class="box"></span>否<span class="box"></span></td></tr>
+        <tr><th class="row">右内下</th><td></td><td></td><td class="diag"></td><td></td><td class="pf">过<span class="box"></span>否<span class="box"></span></td></tr>
+        <tr><th class="row">右外下</th><td></td><td></td><td></td><td class="diag"></td><td class="pf">过<span class="box"></span>否<span class="box"></span></td></tr>
       </tbody>
     </table></div>
-    <div class="checks"><label>上电后 3V3 = ______ V</label><label><span class="box"></span> Nano 不反复重启</label></div>
+    <div class="checks"><label><span class="box"></span> 滑动时最小值按 1→2→3→4 移动</label></div>
   </section>
 
-  <section class="step">
-    <div class="stephead"><span class="num">7</span><h3>顺序检查</h3></div>
-    <p class="how">串口发 <code>s</code>，每 200 ms 打印 <code>line=a b c d pos=…</code>。数越大越亮（白底大、黑线小）。从车尾往前看，黑胶带依次放到每个探头下，抄下四个数。<b>最小的数应落在对角线上</b>（灰底格）。</p>
+  <!-- ───────────── 5 ───────────── -->
+  <h2><span class="sec">5</span>固件标定 <span class="u cnt">计数</span></h2>
+
+  <section class="item">
+    <div class="ihead"><span class="num">5-1</span><h3>k 标定，重复三次</h3></div>
+    <dl class="spec">
+      <dt>仪器</dt><dd>串口监视器 115200；带黑线的白底（与实际赛道同材料更好）。</dd>
+      <dt>探针</dt><dd>无。读标定结束后打印的一行：<code>line cal OK</code> 或 <code>line cal INCOMPLETE</code>，后面是四组 <code>最小-最大</code>。</dd>
+      <dt>步骤</dt><dd><ol>
+        <li>串口发 <code>k</code>（或长按主板按键 1.5 s）。在 3 秒标定窗口内，在固定高度推动探头，让四个探头都完整扫过黑线和白底。</li>
+        <li>抄下打印的整行，算每路差值 = 最大 − 最小。</li>
+        <li>重复三次。标定结果断电即丢失，重新上电后要再标定。</li>
+      </ol></dd>
+      <dt>预期</dt><dd>打印 <code>line cal OK</code>；每路差值与 3-3 的"白 − 黑"同一量级。</dd>
+      <dt>判定</dt><dd>固件要求每路<b>反射差值</b>的最大值减最小值 ≥200 计数才打印 OK（这是计数，不是 200 mV）。建议每路 ≥1000，三次之间差值变化 ≤20% <span class="prop">拟定</span>。</dd>
+      <dt>异常处置</dt><dd>INCOMPLETE：看哪一路差值 &lt;200，确认该探头确实扫过了黑线；仍不够则回到 3-2 调高度或上拉。三次差异大：探头高度在推动中变化，先把支架固定。</dd>
+    </dl>
     <div class="tw"><table>
-      <thead><tr><th>胶带位置</th><th>line[0] L2</th><th>line[1] L1</th><th>line[2] R1S</th><th>line[3] R2S</th></tr></thead>
+      <thead><tr><th>次</th><th>结果</th><th>左外 最小 / 最大 / 差</th><th>左内 最小 / 最大 / 差</th><th>右内 最小 / 最大 / 差</th><th>右外 最小 / 最大 / 差</th><th>判定</th></tr></thead>
       <tbody>
-        <tr><th class="row">全白（无胶带）</th><td></td><td></td><td></td><td></td></tr>
-        <tr><th class="row">L2 下</th><td style="background:var(--tint)"></td><td></td><td></td><td></td></tr>
-        <tr><th class="row">L1 下</th><td></td><td style="background:var(--tint)"></td><td></td><td></td></tr>
-        <tr><th class="row">R1S 下</th><td></td><td></td><td style="background:var(--tint)"></td><td></td></tr>
-        <tr><th class="row">R2S 下</th><td></td><td></td><td></td><td style="background:var(--tint)"></td></tr>
+        <tr><th class="row">1</th><td class="pf">OK<span class="box"></span> INC<span class="box"></span></td><td></td><td></td><td></td><td></td><td class="pf">过<span class="box"></span>否<span class="box"></span></td></tr>
+        <tr><th class="row">2</th><td class="pf">OK<span class="box"></span> INC<span class="box"></span></td><td></td><td></td><td></td><td></td><td class="pf">过<span class="box"></span>否<span class="box"></span></td></tr>
+        <tr><th class="row">3</th><td class="pf">OK<span class="box"></span> INC<span class="box"></span></td><td></td><td></td><td></td><td></td><td class="pf">过<span class="box"></span>否<span class="box"></span></td></tr>
       </tbody>
     </table></div>
-    <div class="checks"><label><span class="box"></span> 顺序正确</label><label>不正确时：哪两路对调 ________________</label></div>
-  </section>
-
-  <section class="step">
-    <div class="stephead"><span class="num">8</span><h3>抗环境光</h3></div>
-    <p class="how">探头放在白底上，改变照明，抄下四个数。固件用 LED 亮时减灭时的读数扣掉环境光，所以<b>各行应该差不多</b>。跳得很厉害 → 接收管被环境光打饱和，需要加遮光罩。</p>
-    <div class="tw"><table>
-      <thead><tr><th>照明</th><th>L2</th><th>L1</th><th>R1S</th><th>R2S</th></tr></thead>
-      <tbody>
-        <tr><th class="row">室内灯</th><td></td><td></td><td></td><td></td></tr>
-        <tr><th class="row">手机电筒直照</th><td></td><td></td><td></td><td></td></tr>
-        <tr><th class="row">用手遮暗</th><td></td><td></td><td></td><td></td></tr>
-      </tbody>
-    </table></div>
-  </section>
-
-  <section class="step">
-    <div class="stephead"><span class="num">9</span><h3>校准</h3></div>
-    <p class="how">发 <code>k</code>，3 秒内推着让每个探头都扫过黑线和白底。打印 <code>line cal OK</code> 才算过，后面是每路的 <code>最小-最大</code>。差值<b>至少 200</b>（固件下限），最好 <b>1000 以上</b>。</p>
-    <div class="tw"><table>
-      <thead><tr><th>通道</th><th>最小</th><th>最大</th><th>差值 = 最大 − 最小</th><th>≥ 1000</th></tr></thead>
-      <tbody>
-        <tr><th class="row">L2</th><td></td><td></td><td></td><td><span class="box"></span></td></tr>
-        <tr><th class="row">L1</th><td></td><td></td><td></td><td><span class="box"></span></td></tr>
-        <tr><th class="row">R1S</th><td></td><td></td><td></td><td><span class="box"></span></td></tr>
-        <tr><th class="row">R2S</th><td></td><td></td><td></td><td><span class="box"></span></td></tr>
-      </tbody>
-    </table></div>
-    <div class="checks"><label><span class="box"></span> 打印了 line cal OK</label></div>
-  </section>
-
-  <section class="step">
-    <div class="stephead"><span class="num">10</span><h3>位置扫描和中间空档</h3></div>
-    <p class="how">校准后，把黑线中心放到下面各位置（以车中线为 0，左负右正），抄下 <code>pos</code>。应从约 −1 平滑变到 +1。<b>红框一行最关键</b>：线在 L1 和 R1S 正中间时应显示 pos≈0，出现 <code>pos=--</code> 就是空档问题。</p>
-    <div class="tw"><table>
-      <thead><tr><th>黑线位置</th><th>大约应读</th><th>pos 读数</th><th>出现 --</th></tr></thead>
-      <tbody>
-        <tr><th class="row">−30 mm（L2 下）</th><td class="hint">≈ −1</td><td></td><td><span class="box"></span></td></tr>
-        <tr><th class="row">−20 mm</th><td class="hint">−1 与 −⅓ 之间</td><td></td><td><span class="box"></span></td></tr>
-        <tr><th class="row">−10 mm（L1 下）</th><td class="hint">≈ −⅓</td><td></td><td><span class="box"></span></td></tr>
-        <tr class="key"><th class="row">0 mm（正中间）</th><td class="hint">≈ 0</td><td></td><td><span class="box"></span></td></tr>
-        <tr><th class="row">+10 mm（R1S 下）</th><td class="hint">≈ +⅓</td><td></td><td><span class="box"></span></td></tr>
-        <tr><th class="row">+20 mm</th><td class="hint">+⅓ 与 +1 之间</td><td></td><td><span class="box"></span></td></tr>
-        <tr><th class="row">+30 mm（R2S 下）</th><td class="hint">≈ +1</td><td></td><td><span class="box"></span></td></tr>
-      </tbody>
-    </table></div>
-  </section>
-
-  <section class="step">
-    <div class="stephead"><span class="num">+</span><h3>可选：示波器看稳定时间</h3></div>
-    <p class="how">IREN（D11）切换后，接收管输出多久稳定。固件现在每次等 300 µs（<code>IR_SETTLE_US</code>），实测更快可以调小。</p>
-    <div class="checks"><label>LED 开 → 稳定 ______ µs</label><label>LED 关 → 稳定 ______ µs</label></div>
+    <div class="copy">标定日志（抄第 1 次打印的整行）：</div>
   </section>
 
   <footer>
-    <h3>测完拍照或抄给 Claude</h3>
-    <ul>
-      <li>第 3 步每路的三个电压，以及第 4 步选定的高度和上拉阻值</li>
-      <li>第 9 步打印的整行 <code>line cal OK …</code></li>
-      <li>第 10 步线在正中间那一行的完整串口输出</li>
-    </ul>
-    <h3>备注</h3>
-    <div class="lines" style="margin-left:0"><i></i><i></i></div>
+    <h2><span class="sec">记</span>异常记录</h2>
+    <div class="tw" style="margin-left:0"><table>
+      <thead><tr><th style="width:12%">项目号</th><th style="width:34%">现象</th><th style="width:34%">处置</th><th>复测结果</th></tr></thead>
+      <tbody><tr><td></td><td></td><td></td><td></td></tr><tr><td></td><td></td><td></td><td></td></tr><tr><td></td><td></td><td></td><td></td></tr></tbody>
+    </table></div>
+    <div class="sign">
+      <div class="field"><span>总体结论</span><i>通过 / 不通过</i></div>
+      <div class="field"><span>操作者签字</span><i></i></div>
+      <div class="field"><span>复核签字</span><i></i></div>
+    </div>
   </footer>
 </div>
