@@ -70,6 +70,8 @@
 
 ## 已知限制和待定项
 - 避障策略在 `CarMain.ino` 的 `obstacleStep()`，默认停车等待。按赛道规则改成绕行。
+- 没有终点判断：线走完后丢线搜索会原地转、找回刚走过的线并掉头往回开。仿真里终点外有墙时是避障让车停下。详见 `docs/LINE_FOLLOWING.zh-CN.md` 的“RevD 固件仿真”。
+- 仿真：`bash scripts/run-fw-sim.sh revd_track_serpentine revd_track_cones revd_remote_power_off`，车型文件 `sim/vehicles/revd_tracker.vehicle`。
 - RevD 所有 Nano 引脚都已占用。HC-SR04 这类 5 V 超声波模块无法经过 74HC4051；如果一定要用，只能占用 J7 的 A4/A5，并给 Echo 加分压到 3.3 V。
 - 成品避障模块必须用 **3V3** 供电，否则输出高电平会超过 3.3 V。J6 第 1 脚是 VSW（5 V），不要用来给这类模块供电。
 - `IR_SETTLE_US` 默认 300 µs 偏保守，用示波器看探头输出后可以调小。

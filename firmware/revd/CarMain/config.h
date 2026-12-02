@@ -51,6 +51,7 @@
   #define HAS_FAULT     1
 
   // 自制 4 路巡线（CAD：y = -30/-10/+10/+30 mm，等间距）。原 5 路方案已停用，中间 LC（Y2）不装、不读。
+  // 黑线实测 50 mm：外侧两路离中心至少 30 mm（在线边外 5 mm 以上），否则居中时外侧也压线。
   #define NUM_LINE 4
   // HAS_MUX = 1 时填 74HC4051 通道号。巡线从左到右排列。
   static const uint8_t LINE_SRC[NUM_LINE] = {0, 1, 3, 4};     // L2 L1 R1S R2S
