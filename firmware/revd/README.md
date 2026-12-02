@@ -11,7 +11,7 @@
 3. 打开 `CarMain/config.h`：
    - `BOARD`：`BOARD_REVD` 或 `BOARD_PERFBOARD`
    - `BLE_NAME`：每台车一个名字，并同步改 `Remote/Remote.ino` 的 `CAR_NAME`
-   - `OBS_MODE`：成品避障模块（FC-51 一类，有障碍输出低）用 `OBS_MODE_DIGITAL_LOW`；自制 IR 对管用 `OBS_MODE_ANALOG_DIFF`
+   - 传感器：RevD 默认按团队方案配置——自制 4 路巡线接 J5 的 L2、L1、R1S、R2S（LC 不装，`NUM_LINE = 4`），自制 LTE-4206 + LTR-4206 避障对管接 J6，用 `OBS_MODE_ANALOG_DIFF`。按 `s` 看 `obs=…(左,右)` 的差值，在有、无障碍时各记一次，把 `OBS_THRESHOLD` 设在中间。若换成成品避障模块（FC-51 一类，有障碍输出低），改用 `OBS_MODE_DIGITAL_LOW`
    - 标 `TODO` 的参数按实车测量后修改
 4. `protocol.h` 在两个目录各有一份，改动时两份同时改。
 

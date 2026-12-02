@@ -50,9 +50,10 @@
   #define HAS_VBAT      1
   #define HAS_FAULT     1
 
-  #define NUM_LINE 5
+  // 自制 4 路巡线（CAD：y = -30/-10/+10/+30 mm，等间距），中间 LC（Y2）不装。
+  #define NUM_LINE 4
   // HAS_MUX = 1 时填 74HC4051 通道号。巡线从左到右排列。
-  static const uint8_t LINE_SRC[NUM_LINE] = {0, 1, 2, 3, 4};  // L2 L1 LC R1S R2S
+  static const uint8_t LINE_SRC[NUM_LINE] = {0, 1, 3, 4};     // L2 L1 R1S R2S
   static const uint8_t OBS_SRC[2]         = {5, 6};           // OBSL OBSR
   #define MUX_CH_LATCH 7                                       // LATCHQ
 
@@ -97,9 +98,13 @@
 #define OBS_MODE_ANALOG_DIFF 0     // 自制 IR 对管，发射管经 Q1 开关，取亮暗差值
 #define OBS_MODE_DIGITAL_LOW 1     // FC-51 一类成品模块：有障碍输出低。模块必须用 3V3 供电
 #ifndef OBS_MODE
+#if BOARD == BOARD_REVD
+#define OBS_MODE OBS_MODE_ANALOG_DIFF  // RevD：自制 LTE-4206 + LTR-4206 对管，经 Q1 开关
+#else
 #define OBS_MODE OBS_MODE_DIGITAL_LOW
 #endif
-#define OBS_THRESHOLD       600    // ANALOG_DIFF 模式的差值门限（12 位 ADC 计数）
+#endif
+#define OBS_THRESHOLD       600    // TODO ANALOG_DIFF 的差值门限（12 位 ADC 计数），按 's' 看 obsRaw 实测后改
 #define OBS_DEBOUNCE        3      // 连续 N 帧结果一致才改变障碍状态
 
 // ───────────────────────── 4. 电池 ─────────────────────────
