@@ -12,6 +12,8 @@ constexpr int kSleep = D8, kFault = A6;
 constexpr int kLeftA = D2, kLeftB = D3, kRightA = D9, kRightB = D10;
 constexpr int kObstacleLeft = D12, kObstacleRight = D11;  // LM393 active low
 constexpr int kLinePins[] = {A0, A1, A2, A3};            // right to left
+// With the measured 50 mm tape the outer sensors must sit at least 5 mm outside
+// the tape edge (|y| >= 30 mm); see scripts/sweep-line-spacing.sh.
 constexpr float kLineY[] = {-0.030f, -0.010f, 0.010f, 0.030f};
 constexpr bool BLACK_IS_HIGH = true;
 constexpr int OBSTACLE_ACTIVE = LOW;
@@ -20,7 +22,7 @@ constexpr float kTrack = 0.092f, kRadius = 0.0325f;
 // The 14.9 mm caster spacer levels the chassis. A probe normal to the
 // clamp samples the floor directly below its centreline.
 constexpr float kSensorAhead = 0.07575f;
-constexpr float kTapeWidth = 0.050f, kMaxWheelSpeed = 0.45f;
+constexpr float kTapeWidth = 0.050f /* measured 2026-12-02 */, kMaxWheelSpeed = 0.45f;
 // Bench measurements pending: 300 channel-A pulses/rev, counted on both edges.
 constexpr float kCountsPerRev = 600.0f, kMotorTopSpeed = 0.95f;
 

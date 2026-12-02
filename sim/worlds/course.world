@@ -2,7 +2,8 @@
 # course handout (mech368-final-project.pdf, page 5). See oval.world for syntax.
 #
 # What comes from the handout:
-#   - black track 5 cm wide (page 3, "Autonomous navigation")
+#   - black track 5 cm wide (page 3, "Autonomous navigation"); the team
+#     measured the real tape at 50 mm on 2026-12-02
 #   - rounded-rectangle field; serpentine track of 4 vertical legs joined
 #     alternately at the top and bottom; start at the bottom of the left leg
 #   - 3 cone obstacles: on the left leg, on the bottom joint, beside the right leg
@@ -11,7 +12,7 @@
 # width would make the lanes narrower than the 15 cm robot). Positions were
 # measured in the figure and scaled at 5 mm per figure pixel, giving a
 # ~2.0 m x 1.5 m field with legs ~0.39 m apart. Cone footprints are circles of
-# 8 cm radius. Replace every number once the real track in KAIS 1220 is measured.
+# 8 cm radius. Replace the remaining numbers once the real track in KAIS 1220 is measured.
 #
 # Temperature-mapping task: hot corner top-left, cool corner bottom-right as
 # in Figure 6. The handout gives no temperatures; ambient, peak offsets and

@@ -77,6 +77,44 @@ machine). An array whose outer sensors sit more than one tape width (plus the
 sensor spot) from the opposite inner sensor would not need it, for example
 +-15/+-45 mm. That is wider than the CAD frame allows.
 
+**Tape width measured at 50 mm (2026-12-02).** This matches the handout value
+the simulator already used, so the world file and `kTapeWidth` keep their
+numbers. `scripts/sweep-line-spacing.sh` re-ran the five line scenarios
+(`track_serpentine`, `track_cones`, `track_cones_lm393`, `track_cones_on_line`,
+`robot_track_cones`) with seeds 1-10 for each layout, 50 runs per layout:
+
+| Inner / outer (+-mm) | Passed | Worst offset while following | Note |
+| --- | --- | --- | --- |
+| 5 / 15 | 2/50 | 33 mm | Outer sensors inside the tape: all four black when centred |
+| 10 / 25 | 7/50 | 30 mm | Outer sensors on the tape edge |
+| 7.5 / 22.5, 8 / 24 | 40-43/50 | 19-32 mm | Most failures in the LM393 variant |
+| 8 / 30, **10 / 30 (current)**, 12 / 30 | 50/50 | 12.3 mm | Identical: the inner pair stays on the tape while following |
+| 15 / 35 | 50/50 | 19.1 mm | |
+| 15 / 45 | 50/50 | 13.5 mm | Wider than the front frame |
+| 20 / 40, scaled tolerances | 50/50 | 6.5 mm | Needs `sideTolerance` 0.024 and `centredTolerance` 0.0107; with the current values the LM393 variant passes 1/10 |
+
+The outer pair must sit at least 30 mm from the centre, i.e. 5 mm or more
+outside the tape edge. Anywhere from +-8 to +-12 mm works for the inner pair.
+
+Robustness runs on 10/30, 15/35 and 20/40, 50 runs each: a 7 mm or 10 mm spot
+radius instead of 4 mm, or all four sensors shifted 3 mm sideways, passed 50/50
+for all three. A 45 mm or 55 mm tape stands in for outer sensors mounted about
+2.5 mm in or out:
+
+| Layout | 45 mm tape | 55 mm tape |
+| --- | --- | --- |
+| 10 / 30 (current) | 48/50 (LM393 8/10) | 50/50 |
+| 15 / 35 | 50/50 | 45/50 (LM393 5/10) |
+| 20 / 40 | 50/50 | 50/50 |
+
+The current +-10/+-30 mm layout suits the 50 mm tape. The analog variant
+passed every run. The weak point is the 5 mm margin from the outer sensor to the tape edge.
+If an outer sensor is mounted 2-3 mm inward, the LM393 variant sometimes takes a
+straight for a corner, so err outward when soldering. If the sensor board is not built yet,
++-20/+-40 mm passed every run with the smallest offset. That layout needs a reprinted clamp
+and both tolerances changed. The 150 mm body envelope allows up to about +-44 mm at the
+sensor line.
+
 **Obstacle pair:** two forward-facing LTE/LTR pairs at ±20 mm on the front frame. Set the LM393
 threshold for a detection distance of 6–8 cm on a cone
 (handout Figure 5). Output LOW = object (`OBSTACLE_ACTIVE`). Keep the range
