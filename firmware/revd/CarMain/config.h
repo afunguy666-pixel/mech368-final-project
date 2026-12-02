@@ -112,18 +112,26 @@
 // ───────────────────────── 5. 电机与编码器 ─────────────────────────
 #define PWM_FREQ_HZ         20000  // 20 kHz，听不到电机啸叫
 #define MOTOR_L_INVERT      0      // TODO 串口 't' 测试后，哪个轮子反转就把对应项改 1
-#define MOTOR_R_INVERT      0
+#define MOTOR_R_INVERT      (BOARD == BOARD_REVD)  // J4: positive = clockwise from the bench observation side
 #define MOTOR_DEADBAND      0.02f
 
-#define ENC_X4              0      // 0 = 只用 A 相边沿（×2，中断少一半）；1 = A/B 都用（×4）
-#define ENC_L_INVERT        0      // TODO 轮子正转时计数应增加，否则改 1
-#define ENC_R_INVERT        0
-#define ENC_COUNTS_PER_REV  1400   // TODO 轮子转一圈的计数（电机 PPR × 减速比 × 2 或 4）
+#define ENC_X4              (BOARD == BOARD_REVD)  // RevD 双轮 A/B CHANGE (×4)，洞洞板仍为 A CHANGE (×2)
+#define ENC_L_INVERT        0      // 左轮方向待实测，正转时计数应增加
+#define ENC_R_INVERT        (BOARD == BOARD_REVD)  // J4: bench-positive A edges have A == B (raw -1)
+// 左轮每圈计数待实测。左轮开环仅报告计数/秒。
 #define WHEEL_DIAMETER_MM   65.0f  // TODO
 #define MAX_WHEEL_CPS       3000.0f // TODO 满 PWM、架空时的计数/秒，串口 't' 测试可读出
 
-#define USE_SPEED_LOOP      0      // 编码器方向确认无误后改 1，启用轮速闭环
-#define SPEED_KP            0.6f
+#ifndef USE_J4_SPEED_LOOP
+#define USE_J4_SPEED_LOOP   (BOARD == BOARD_REVD)
+#endif
+#if USE_J4_SPEED_LOOP && BOARD != BOARD_REVD
+#error "The J4 speed loop is calibrated for RevD"
+#endif
+#define J4_COUNTS_PER_REV   (ENC_X4 ? 2712.2f : 1356.1f)
+
+#define USE_SPEED_LOOP      0      // 旧版归一化速度环，仅作用于未使用 J4 控制器的轮子
+#define SPEED_KP            0.6f   // 旧版增益，左轮 Kp、Ki 待实测
 #define SPEED_KI            4.0f
 
 // ───────────────────────── 6. 运动控制 ─────────────────────────
