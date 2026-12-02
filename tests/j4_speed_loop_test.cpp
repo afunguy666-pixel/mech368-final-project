@@ -68,10 +68,29 @@ void timingAndEncoderScale() {
   expectDuty(x4.update(kFiveRadPerSec, 300, sample + 105000U), 0);
   expectDuty(x4.update(kFiveRadPerSec, 300, sample + 125000U), 140.0f / 255.0f);
 }
+
+
+void feedforward() {
+  // 20 PWM counts static + 2 PWM counts per rad/s: 30 counts at 5 rad/s.
+  J4SpeedLoop loop(kX2, 20.0f, 2.0f);
+  expectDuty(loop.update(kFiveRadPerSec, 0, 0), 0);
+  expectDuty(loop.update(kFiveRadPerSec, 0, 20000), 170.0f / 255.0f);
+  expectDuty(loop.update(-kFiveRadPerSec, 0, 21000), 0);
+  expectDuty(loop.update(-kFiveRadPerSec, 0, 41000), -170.0f / 255.0f);
+
+  // Feedforward counts toward saturation, so the capped samples store no integral.
+  J4SpeedLoop capped(kX2, 20.0f, 2.0f);
+  expectDuty(capped.update(1, 0, 0), 0);
+  for (uint32_t t = 20000; t <= 200000; t += 20000) {
+    expectDuty(capped.update(1, 0, t), 0.70f);
+  }
+  expectDuty(capped.update(kFiveRadPerSec, 0, 220000), 170.0f / 255.0f);
+}
 }
 
 int main() {
   stepStopAndReverse();
   saturationAndRecovery();
   timingAndEncoderScale();
+  feedforward();
 }

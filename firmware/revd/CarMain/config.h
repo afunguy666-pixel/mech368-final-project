@@ -111,14 +111,13 @@
 
 // ───────────────────────── 5. 电机与编码器 ─────────────────────────
 #define PWM_FREQ_HZ         20000  // 20 kHz，听不到电机啸叫
-#define MOTOR_L_INVERT      0      // TODO 串口 't' 测试后，哪个轮子反转就把对应项改 1
+#define MOTOR_L_INVERT      0      // TODO 左电机到货后用串口 't' 确认：车向前时轮子反转就改 1（镜像安装，不能照抄右轮）
 #define MOTOR_R_INVERT      (BOARD == BOARD_REVD)  // J4: positive = clockwise from the bench observation side
 #define MOTOR_DEADBAND      0.02f
 
 #define ENC_X4              (BOARD == BOARD_REVD)  // RevD 双轮 A/B CHANGE (×4)，洞洞板仍为 A CHANGE (×2)
-#define ENC_L_INVERT        0      // 左轮方向待实测，正转时计数应增加
+#define ENC_L_INVERT        0      // TODO 左轮方向待实测：车向前时计数应增加，否则改 1
 #define ENC_R_INVERT        (BOARD == BOARD_REVD)  // J4: bench-positive A edges have A == B (raw -1)
-// 左轮每圈计数待实测。左轮开环仅报告计数/秒。
 #define WHEEL_DIAMETER_MM   65.0f  // TODO
 #define MAX_WHEEL_CPS       3000.0f // TODO 满 PWM、架空时的计数/秒，串口 't' 测试可读出
 
@@ -128,10 +127,17 @@
 #if USE_J4_SPEED_LOOP && BOARD != BOARD_REVD
 #error "The J4 speed loop is calibrated for RevD"
 #endif
-#define J4_COUNTS_PER_REV   (ENC_X4 ? 2712.2f : 1356.1f)
+#define J4_R_COUNTS_PER_REV (ENC_X4 ? 2712.2f : 1356.1f)  // J4 右轮台架实测
+#define J4_L_COUNTS_PER_REV J4_R_COUNTS_PER_REV  // TODO 左电机同型号，到货前沿用右轮实测值
+// J4 前馈（PWM 计数，0–255）：ff = STATIC + PER_RADS × 目标 rad/s。均为 0 时就是原来的纯 PI。
+// 台架开环测两个占空比 d1、d2 下的稳态转速 w1、w2，然后
+//   PER_RADS = (d2 - d1) / (w2 - w1)，STATIC = d1 - PER_RADS × w1，
+// 填入约 80% 的值，余量留给积分。测量时的衰减模式要和车上一致（见 README）。
+#define J4_FF_STATIC_PWM    0.0f   // TODO 台架实测
+#define J4_FF_PWM_PER_RADS  0.0f   // TODO 台架实测
 
-#define USE_SPEED_LOOP      0      // 旧版归一化速度环，仅作用于未使用 J4 控制器的轮子
-#define SPEED_KP            0.6f   // 旧版增益，左轮 Kp、Ki 待实测
+#define USE_SPEED_LOOP      0      // 旧版归一化速度环，仅在 USE_J4_SPEED_LOOP = 0 时使用
+#define SPEED_KP            0.6f   // 旧版增益
 #define SPEED_KI            4.0f
 
 // ───────────────────────── 6. 运动控制 ─────────────────────────

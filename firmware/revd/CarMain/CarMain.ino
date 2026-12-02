@@ -37,10 +37,11 @@ static bool     printSensors = false;
 static bool     gestureOk = false;
 
 static Pid linePid(LINE_KP, LINE_KI, LINE_KD, 0.5f, 1.0f);
-static Pid spdPidL(SPEED_KP, SPEED_KI, 0, 0.3f, 0.5f);
 #if USE_J4_SPEED_LOOP
-static J4SpeedLoop j4Speed(J4_COUNTS_PER_REV);
+static J4SpeedLoop j4SpeedL(J4_L_COUNTS_PER_REV, J4_FF_STATIC_PWM, J4_FF_PWM_PER_RADS);
+static J4SpeedLoop j4SpeedR(J4_R_COUNTS_PER_REV, J4_FF_STATIC_PWM, J4_FF_PWM_PER_RADS);
 #else
+static Pid spdPidL(SPEED_KP, SPEED_KI, 0, 0.3f, 0.5f);
 static Pid spdPidR(SPEED_KP, SPEED_KI, 0, 0.3f, 0.5f);
 #endif
 
@@ -94,10 +95,11 @@ static void enterDisarmed(StopReason r) {
 
 static void resetControllers() {
   linePid.reset();
-  spdPidL.reset();
 #if USE_J4_SPEED_LOOP
-  j4Speed.reset();
+  j4SpeedL.reset();
+  j4SpeedR.reset();
 #else
+  spdPidL.reset();
   spdPidR.reset();
 #endif
   lineLostSince = 0;
@@ -153,6 +155,7 @@ static void handleOp(uint8_t op, StopReason estopReason) {
 }
 
 // ───────── 运动 ─────────
+#if !USE_J4_SPEED_LOOP
 // 轮速环：目标为 -1..1（相对 MAX_WHEEL_CPS），输出 PWM 占空比
 static float wheelOut(float target, float measuredCps, Pid& pid, float dt) {
 #if USE_SPEED_LOOP
@@ -164,6 +167,7 @@ static float wheelOut(float target, float measuredCps, Pid& pid, float dt) {
   return target;
 #endif
 }
+#endif
 
 // 避障策略：按赛道规则修改。默认停车等待，障碍移开后继续巡线。
 static void obstacleStep(float& uL, float& uR) {
@@ -275,11 +279,10 @@ static void controlTick() {
 
   if (state == ST_MANUAL || state == ST_AUTO) {
 #if USE_J4_SPEED_LOOP
-    const float rightDuty = j4Speed.update(uR, r, encoderUs);
+    Motors::set(j4SpeedL.update(uL, l, encoderUs), j4SpeedR.update(uR, r, encoderUs));
 #else
-    const float rightDuty = wheelOut(uR, speedR, spdPidR, dt);
+    Motors::set(wheelOut(uL, speedL, spdPidL, dt), wheelOut(uR, speedR, spdPidR, dt));
 #endif
-    Motors::set(wheelOut(uL, speedL, spdPidL, dt), rightDuty);
   } else if (state == ST_TEST) {
     Motors::set(uL, uR);                             // 测试用开环
   } else {
