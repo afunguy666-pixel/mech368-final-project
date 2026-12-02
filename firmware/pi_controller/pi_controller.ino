@@ -1,3 +1,8 @@
+// Bench PI speed test for two DRV8833-driven wheels (serial f/b/l/r/s).
+// Its pins (motors D5/D6/D9/D10, encoders D2/D4) match neither the RevD
+// board (D10 = ARM, D4/D5 = right encoder, motors D6-D9) nor the
+// direct-wired build (motors D4-D7, nSLEEP D8). Do not flash it to those
+// boards without changing the pin map first.
 
 #include <Arduino.h>
 #include <math.h>
