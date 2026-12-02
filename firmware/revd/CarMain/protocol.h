@@ -49,7 +49,7 @@ struct __attribute__((packed)) Telemetry {
   int8_t   linePos;   // -100（最左）..100（最右）
   int16_t  speedL;    // 编码器计数/秒
   int16_t  speedR;
-  uint8_t  line[5];   // 各路反射强度 >> 4
+  uint8_t  line[5];   // 各路反射强度 >> 4。四路巡线只用前 4 项，第 5 项恒为 0；长度保持 5 以免改帧格式
 };
 
 #define TF_LINK_OK    0x01
