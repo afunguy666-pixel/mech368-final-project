@@ -11,8 +11,10 @@
 #   FWSIM_SKETCHES=~/try/remote_v2 bash scripts/run-fw-sim.sh --sketch remote=remote_v2
 #                                                   # run scenarios against a modified copy
 #
-# Sketches compiled in: every firmware/<name>/<name>.ino and
-# sim/examples/<name>/<name>.ino, plus directories listed in FWSIM_SKETCHES.
+# Sketches compiled in: every firmware/<name>/<name>.ino,
+# firmware/<group>/<name>/<name>.ino (sketch "<group>/<name>", with the
+# directory's .cpp files) and sim/examples/<name>/<name>.ino, plus
+# directories listed in FWSIM_SKETCHES.
 # Reports (CSV, log, HTML replay) go to build/fwsim/ (override with --out DIR).
 set -euo pipefail
 cd "$(dirname "$0")/.."
@@ -51,22 +53,27 @@ std=(-std=c++17 -O1 -g)
 read -r -a user_flags <<< "${CXXFLAGS:-}"
 std+=(${user_flags[@]+"${user_flags[@]}"})
 
-sketch_dirs=(firmware/*/ sim/examples/*/)
+sketch_dirs=(firmware/*/ firmware/*/*/ sim/examples/*/)
 # shellcheck disable=SC2206
 [ -n "${FWSIM_SKETCHES:-}" ] && sketch_dirs+=(${FWSIM_SKETCHES})
 sources=()
+hoist() {  # library headers of the given files, for global scope
+  grep -hE '^[[:space:]]*#[[:space:]]*include[[:space:]]*<' "$@" 2>/dev/null | sort -u || true
+}
 for dir in "${sketch_dirs[@]}"; do
   dir="${dir%/}"
   name="$(basename "$dir")"
   [ -f "$dir/$name.ino" ] || continue
-  ns="sketch_$(printf '%s' "$name" | tr -c 'A-Za-z0-9_' '_')"
+  # Nested firmware sketches are named after their parent: firmware/revd/CarMain -> revd/CarMain.
+  case "$dir" in firmware/*/*) id="$(basename "$(dirname "$dir")")/$name" ;; *) id="$name" ;; esac
+  ns="sketch_$(printf '%s' "$id" | tr -c 'A-Za-z0-9_' '_')"
   case "$dir" in /*) rel="$dir" ;; *) rel="../../../$dir" ;; esac
   wrapper="$gen/$ns.cpp"
   {
     echo "// Generated from $dir by scripts/run-fw-sim.sh. Do not edit."
     echo '#include <Arduino.h>'
     # Library headers go at global scope; the sketch body is namespaced.
-    grep -hE '^[[:space:]]*#[[:space:]]*include[[:space:]]*<' "$dir"/*.ino "$dir"/*.h 2>/dev/null | sort -u || true
+    hoist "$dir"/*.ino "$dir"/*.h
     echo '#include "Runtime.h"'
     echo "namespace $ns {"
     echo "#include \"$rel/$name.ino\""
@@ -74,9 +81,23 @@ for dir in "${sketch_dirs[@]}"; do
       [ "$extra" = "$dir/$name.ino" ] || echo "#include \"$rel/$(basename "$extra")\""
     done
     echo "}  // namespace $ns"
-    echo "static fwsim::SketchRegistrar fwsim_sketch_registrar(\"$name\", &$ns::setup, &$ns::loop);"
+    echo "static fwsim::SketchRegistrar fwsim_sketch_registrar(\"$id\", &$ns::setup, &$ns::loop);"
   } > "$wrapper"
   sources+=("$wrapper:$dir")
+  # Extra .cpp files of a multi-file sketch: one translation unit each, same namespace.
+  for extra in "$dir"/*.cpp; do
+    [ -f "$extra" ] || continue
+    unit="$gen/${ns}__$(basename "${extra%.cpp}").cpp"
+    {
+      echo "// Generated from $extra by scripts/run-fw-sim.sh. Do not edit."
+      echo '#include <Arduino.h>'
+      hoist "$extra" "$dir"/*.h
+      echo "namespace $ns {"
+      echo "#include \"$rel/$(basename "$extra")\""
+      echo "}  // namespace $ns"
+    } > "$unit"
+    sources+=("$unit:$dir")
+  done
 done
 
 objects=()

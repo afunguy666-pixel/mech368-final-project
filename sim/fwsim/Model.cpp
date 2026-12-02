@@ -122,6 +122,8 @@ int parsePin(const std::string& text) {
     }
     return -1;
   }
+  if (text.size() == 4 && text.compare(0, 3, "MUX") == 0 && text[3] >= '0' && text[3] <= '7')
+    return kMuxPinBase + (text[3] - '0');
   char* end = nullptr;
   const long n = std::strtol(text.c_str(), &end, 10);
   return (end != text.c_str() && *end == '\0' && n >= 0 && n < kMaxPins) ? static_cast<int>(n) : -1;
@@ -343,12 +345,15 @@ VehicleConfig VehicleConfig::load(const std::string& path) {
       s.offVolts = st.num("off", s.offVolts);
       s.onLevel = static_cast<int>(st.num("on_level", 1));
       s.spot = st.num("spot", s.spot);
+      s.darkVolts = st.num("dark", s.darkVolts);
       v.lineSensors.push_back(s);
-    } else if (cmd == "ultrasonic" || cmd == "ir_distance" || cmd == "ir_proximity") {
+    } else if (cmd == "ultrasonic" || cmd == "ir_distance" || cmd == "ir_proximity" ||
+               cmd == "ir_reflect") {
       DistanceConfig d;
-      d.kind = cmd == "ultrasonic"    ? DistanceConfig::Ultrasonic
-               : cmd == "ir_distance" ? DistanceConfig::AnalogIR
-                                      : DistanceConfig::IRProximity;
+      d.kind = cmd == "ultrasonic"     ? DistanceConfig::Ultrasonic
+               : cmd == "ir_distance"  ? DistanceConfig::AnalogIR
+               : cmd == "ir_proximity" ? DistanceConfig::IRProximity
+                                       : DistanceConfig::IRReflect;
       d.name = st.words.size() > 1 ? st.words[1] : cmd;
       if (d.kind == DistanceConfig::Ultrasonic) {
         d.trig = st.pin("trig", true);
@@ -357,6 +362,16 @@ VehicleConfig VehicleConfig::load(const std::string& path) {
         d.pin = st.pin("pin", true);
         d.minRange = 0.10;
         d.maxRange = 0.80;
+      } else if (d.kind == DistanceConfig::IRReflect) {
+        d.pin = st.pin("pin", true);
+        d.minRange = 0.0;
+        d.fullRange = st.num("full", 0.05);
+        d.maxRange = st.num("max", 0.12);
+        d.noise = 0.003;
+        d.halfFov = st.num("fov_deg", 20) * kPi / 360.0;
+        d.darkVolts = st.num("dark", d.darkVolts);
+        d.nearVolts = st.num("near", d.nearVolts);
+        if (d.maxRange <= d.fullRange) st.fail("ir_reflect needs max > full");
       } else {
         d.pin = st.pin("pin", true);
         d.minRange = 0.0;
@@ -372,6 +387,19 @@ VehicleConfig VehicleConfig::load(const std::string& path) {
       d.maxRange = st.num("max", d.maxRange);
       d.noise = st.num("noise", d.noise);
       v.distance.push_back(d);
+    } else if (cmd == "mux") {
+      v.mux.s0 = st.pin("s0", true);
+      v.mux.s1 = st.pin("s1", true);
+      v.mux.s2 = st.pin("s2", true);
+      v.mux.out = st.pin("out", true);
+    } else if (cmd == "latch") {
+      v.latch.arm = st.pin("arm", true);
+      v.latch.q = st.pin("q", false);
+      v.latch.minVolts = st.num("min_volts", 0.0);
+    } else if (cmd == "ir_enable") {
+      v.irEnable = st.pin("pin", true);
+    } else if (cmd == "input") {
+      v.fixedInputs.push_back(FixedInput{st.pin("pin", true), st.num("volts", 3.3)});
     } else if (cmd == "temperature") {
       v.tempTau = st.num("tau", v.tempTau);
       v.tempNoise = st.num("noise", v.tempNoise);
@@ -456,6 +484,7 @@ double Vehicle::motorCommand(const MotorConfig& m) const {
   // A driver with a sleep pin is off until the sketch drives that pin HIGH
   // (the DRV8833 pulls nSLEEP low internally).
   if (m.sleep >= 0 && level(m.sleep) < 1.0) return 0.0;
+  if (cfg.latch.arm >= 0 && m.sleep == cfg.latch.arm && !latchQ) return 0.0;
   switch (m.driver) {
     case Driver::None: return 0.0;
     case Driver::PwmDir: u = b.outputFraction(m.pwm) * (level(m.dir) > 0 ? 1.0 : -1.0); break;
@@ -534,6 +563,7 @@ void Vehicle::step() {
   accel = (speed - previousSpeed) / dt;
   pose = next;
   batteryVolts = std::max(0.0, batteryVolts - cfg.battery.drainPerMinute * dt / 60.0);
+  if (cfg.latch.arm >= 0 && batteryVolts < cfg.latch.minVolts) latchQ = false;
   sensedTemp += (world.temperature(Vec2{pose.x, pose.y}) - sensedTemp) * std::min(1.0, dt / cfg.tempTau);
   timeUs += stepUs;
   if (onSample && timeUs >= nextSampleUs) {
@@ -573,8 +603,26 @@ double Vehicle::lineOffset() const {
   return world.lineCentreDistance(sensorPosition(x / n, y / n));
 }
 
+bool Vehicle::emittersOn() const {
+  return cfg.irEnable < 0 || (board && board->outputLevel(cfg.irEnable) == 1);
+}
+
 bool Vehicle::analogInput(Board& b, int pin, double& volts) {
   std::uniform_real_distribution<double> noise(-0.02, 0.02);
+  if (cfg.mux.out >= 0 && pin == cfg.mux.out) {
+    const int channel = b.outputLevel(cfg.mux.s0) | (b.outputLevel(cfg.mux.s1) << 1) |
+                        (b.outputLevel(cfg.mux.s2) << 2);
+    return analogInput(b, kMuxPinBase + channel, volts);
+  }
+  for (const auto& f : cfg.fixedInputs)
+    if (f.pin == pin) {
+      volts = f.volts;
+      return true;
+    }
+  if (cfg.latch.q >= 0 && pin == cfg.latch.q) {
+    volts = latchQ ? 3.3 : 0.0;
+    return true;
+  }
   for (size_t i = 0; i < cfg.lineSensors.size(); ++i) {
     const auto& s = cfg.lineSensors[i];
     if (s.pin != pin) continue;
@@ -584,7 +632,20 @@ bool Vehicle::analogInput(Board& b, int pin, double& volts) {
       volts = level ? 3.3 : 0.0;
       return true;
     }
-    volts = s.offVolts + (s.onVolts - s.offVolts) * lineSensorCoverage(i) + noise(rng);
+    if (s.darkVolts >= 0 && !emittersOn()) volts = s.darkVolts + noise(rng);
+    else volts = s.offVolts + (s.onVolts - s.offVolts) * lineSensorCoverage(i) + noise(rng);
+    return true;
+  }
+  for (size_t i = 0; i < cfg.distance.size(); ++i) {
+    const auto& d = cfg.distance[i];
+    if (d.kind != DistanceConfig::IRReflect || d.pin != pin) continue;
+    double signal = 0.0;
+    if (emittersOn()) {
+      const double r = distanceReading(i) + d.noise * gauss(rng);
+      if (std::isfinite(r))
+        signal = std::max(0.0, std::min(1.0, (d.maxRange - r) / (d.maxRange - d.fullRange)));
+    }
+    volts = d.darkVolts - (d.darkVolts - d.nearVolts) * signal + noise(rng);
     return true;
   }
   for (size_t i = 0; i < cfg.distance.size(); ++i) {
@@ -623,6 +684,11 @@ bool Vehicle::digitalInput(Board&, int pin, int& level) {
 }
 
 void Vehicle::outputChanged(Board& b, int pin) {
+  if (cfg.latch.arm >= 0 && pin == cfg.latch.arm) {
+    const int level = b.outputLevel(pin);
+    if (level && !armLevel && batteryVolts >= cfg.latch.minVolts) latchQ = true;
+    armLevel = level;
+  }
   for (size_t i = 0; i < cfg.distance.size(); ++i) {
     if (cfg.distance[i].kind != DistanceConfig::Ultrasonic || cfg.distance[i].trig != pin) continue;
     const int level = b.outputLevel(pin);

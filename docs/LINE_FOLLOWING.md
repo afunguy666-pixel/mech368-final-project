@@ -222,6 +222,67 @@ The cone scenarios also check the obstacle inputs in isolation. A 1 mm diameter 
 
 Earlier stress runs with the previous geometry used wheel mismatch, extra gyro bias, slower motors, blurrier spots and shifted cones. The current checks assume a level floor, rigid wheels and a fixed optical response. Ambient IR, changing floor reflectance, tyre slip and actual mounted sensor height require bench measurements.
 
+## RevD firmware in the simulator
+
+`firmware/revd/CarMain` and `firmware/revd/Remote` compile into the simulator
+unmodified (2026-12-02), on `sim/vehicles/revd_tracker.vehicle`. Chassis, wheels
+and probe positions match `ir_tracker.vehicle`; the board is modelled as
+`config.h` wires `BOARD_REVD`:
+
+| Hardware | Model |
+| --- | --- |
+| 74HC4051 | A0-A2 select, A3 reads. Y0 L2, Y1 L1, Y3 R1S, Y4 R2S, Y5 OBSL, Y6 OBSR, Y7 LATCHQ |
+| Q1 emitter switch (D11) | Off: every channel reads the ambient level, 3.25 V. On: floor 0.5 V, tape 2.9 V. The firmware uses the difference |
+| Obstacle pairs | No signal beyond 12 cm; lit reading falls to 1.0 V at 5 cm or closer, linear between (assumed) |
+| DRV8833 | IN1 carries `mbed::PwmOut` PWM, IN2 sets direction |
+| ARM + 74HC74 | Rising edge on D10 sets the latch; nSLEEP = ARM and latch; read back on Y7 |
+| nFAULT (A6), battery (A7) | nFAULT pulled up (no fault); 5.6 V pack, divider 3.2 |
+
+The scenarios follow the README's operator steps: `k` on the serial port, push
+the car +-60 mm sideways twice within 3 s, put it back on the start, then hold
+START on the remote for 1 s (ARM AUTO).
+
+```bash
+bash scripts/run-fw-sim.sh --seeds 10 revd_track_serpentine revd_track_cones revd_remote_power_off
+```
+
+| Scenario | Result (seeds 1-10) |
+| --- | --- |
+| `revd_track_serpentine` | 10/10. All four probes calibrate; all 6 corners; worst offset 4-5 mm on straights, 31 mm in corners; end reached about 13.4 s after arming |
+| `revd_track_cones` | 10/10. Stops about 6 cm before the first cone and waits in AUTO (`obstacleStep()` has no detour) |
+| `revd_remote_power_off` | 10/10. ARM goes low about 509 ms after the last delivered command (500 ms timeout + one control tick); reason `BLE link lost` |
+
+**Robustness** (`revd_track_serpentine`, 10 runs each, `AUTO_BASE_SPEED`
+0.45): 8 mm spot radius, probes shifted 3 mm, 45/55 mm tape, left wheel 4%
+small, deadband 0.15, and top speed 15/20/45 rad/s all pass 10/10. Slower motor
+response widens the corner swing: time constant 0.15 s passes 7/10, 0.20 s
+0/10 (48 mm in corners), and 0.30 s also scrapes the border. Doubling the top
+speed (60 rad/s) passes 0/10 (45 mm). Even then all 6 corners are taken; the
+offset limits fail. With `AUTO_BASE_SPEED` 0.35, the 0.20 s and 60 rad/s cases
+pass 10/10. At 0.25, 0.30 s passes 10/10, and the slowest motor (15 rad/s)
+finishes in 52.5 s.
+
+**Findings:**
+
+1. With 50 mm tape and +-10/+-30 mm probes, the plain weighted average + PID
+   takes 90-degree corners: the PID saturates and the car nearly pivots.
+2. **The firmware has no end-of-track logic.** The current world has a border
+   wall beyond the end. The obstacle pair sees it and `obstacleStep()` parks
+   the car, still in AUTO. Without the wall, the lost-line search pivots,
+   re-finds the line it came along, and the car drives back up the track
+   without stopping (10/10 runs). This happens on a field with no wall past
+   the end, or with a shorter obstacle threshold. A fix: when the line is
+   lost while it was centred (small `|lastLinePos|`), treat it as the end and
+   stop instead of searching.
+3. Speed: start at `AUTO_BASE_SPEED` 0.30-0.35 and raise it after measuring
+   the motor time constant and top speed.
+4. A cone only stops the car. The detour task needs a manoeuvre in
+   `obstacleStep()`.
+
+Motor, optical, obstacle-range and latch numbers are assumptions.
+`OBS_THRESHOLD` 600 and the obstacle model together set the stopping distance;
+measure both on the car.
+
 ## References
 
 - Pololu QTRSensors library (calibration and weighted-average line position):

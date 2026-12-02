@@ -56,8 +56,8 @@ For each run you get:
 | Pins | `pinMode`, `digitalWrite/Read`, `analogWrite/Read` (+ resolution), `attachInterrupt` (CHANGE/RISING/FALLING), `noInterrupts`, `pulseIn`, Nano 33 BLE pin numbers (`D0`–`D13`, `A0`–`A7`, `LEDR/G/B`). |
 | Serial | Output is captured with timestamps. Scenario scripts can type input. |
 | BLE | Peripheral + central subset of ArduinoBLE 1.4: advertise/scan/connect/discover/subscribe, write without response, notify, event handlers (run inside `BLE.poll()`). Radio: 10 ms + 0–5 ms latency, in-order delivery, 2 s supervision timeout, randomised blocking connect/discover/subscribe durations. Faults: loss, bit corruption, one-way blocking ("connected but silent"), out of range, board power-off. |
-| Vehicle | Motor drivers `pwm_dir`, `in_in` (DRV8833 style), `en_in_in` (L298N/TB6612 style), each with an optional `sleep=` pin that turns the outputs off while LOW. First-order motor speed response scaled by battery voltage, deadband, exact differential-drive kinematics, quadrature encoders that fire your ISRs, collision circle (`body_radius`, centred `body_offset` ahead of the axle). |
-| Sensors | Analog/digital reflective line sensors over tape, HC-SR04-style ultrasonic (trigger pulse + `pulseIn`), Sharp-style analog IR distance, reflective IR obstacle pairs through a comparator (`ir_proximity`: digital output within `range` over a `fov_deg` beam), comparator line sensors also readable with `analogRead` (0 V / 3.3 V), battery divider, IMU gyro/accelerometer/magnetometer from the vehicle motion (with bias/noise), APDS gestures and proximity from the script, HS300x temperature from the world's temperature field with first-order lag, noise and offset (each read assumed to block ~10 ms). The remote's IMU follows a scripted hand tilt. |
+| Vehicle | Motor drivers `pwm_dir`, `in_in` (DRV8833 style), `en_in_in` (L298N/TB6612 style), each with an optional `sleep=` pin that turns the outputs off while LOW. `mbed::PwmOut` duty cycles reach the same pins as `analogWrite`. `latch arm=PIN q=PIN min_volts=V`: a motor-enable latch (RevD 74HC74) set by a rising edge on `arm` and cleared when the battery drops below `min_volts`; motors whose `sleep=` is the arm pin run only while both are set. First-order motor speed response scaled by battery voltage, deadband, exact differential-drive kinematics, quadrature encoders that fire your ISRs, collision circle (`body_radius`, centred `body_offset` ahead of the axle). |
+| Sensors | Analog/digital reflective line sensors over tape, HC-SR04-style ultrasonic (trigger pulse + `pulseIn`), Sharp-style analog IR distance, reflective IR obstacle pairs through a comparator (`ir_proximity`: digital output within `range` over a `fov_deg` beam), comparator line sensors also readable with `analogRead` (0 V / 3.3 V), the same IR pair read as a raw analog voltage (`ir_reflect`: falls from `dark` to `near` between `max` and `full` range), a 74HC4051 analog multiplexer (`mux s0= s1= s2= out=`; sensors then use virtual pins `MUX0`–`MUX7`), an emitter switch (`ir_enable pin=`; line sensors with `dark=` and `ir_reflect` read their ambient level while it is LOW), fixed analog inputs such as a pulled-up nFAULT (`input pin= volts=`), battery divider, IMU gyro/accelerometer/magnetometer from the vehicle motion (with bias/noise), APDS gestures and proximity from the script, HS300x temperature from the world's temperature field with first-order lag, noise and offset (each read assumed to block ~10 ms). The remote's IMU follows a scripted hand tilt. |
 | Course | `sim/worlds/*.world`: tape lines, ovals, boxes, circles, straight or rounded border walls, and a temperature field (`ambient` plus `heat` hot/cold spots). The firmware link scenarios run on `course.world`. |
 
 Vehicle files describe the hardware. World files describe the field.
@@ -146,7 +146,10 @@ and estimates its pose from encoder distance and gyro heading.
 ## Your own sketches
 
 Every `firmware/<name>/<name>.ino` and `sim/examples/<name>/<name>.ino` is
-compiled in automatically under the sketch name `<name>`. To try a change
+compiled in automatically under the sketch name `<name>`;
+`firmware/<group>/<name>/<name>.ino` becomes `<group>/<name>` (for example
+`revd/CarMain`). The `.cpp` files next to a sketch are compiled too, each as
+its own translation unit inside the sketch's namespace. To try a change
 without touching the original, copy the sketch folder somewhere, rename the
 folder and `.ino`, and substitute it into the existing scenarios:
 
@@ -166,6 +169,11 @@ PD line following, 90-degree corners, cone detours) on
 The `robot_track_*` scenarios run both course sketches on the direct-wired
 vehicle. They check the full course, the D8 enable signal during lost heartbeats,
 restarting an interrupted calibration, and E-stop priority over a local UP.
+
+The `revd_*` scenarios run `firmware/revd/CarMain` and `firmware/revd/Remote`
+unmodified on `sim/vehicles/revd_tracker.vehicle` (RevD mux, emitter switch,
+ARM latch, `mbed::PwmOut` motor drive). Results are in
+[LINE_FOLLOWING.md](LINE_FOLLOWING.md#revd-firmware-in-the-simulator).
 
 ## Findings on the Phase 1 firmware (2026-11-21)
 
@@ -218,8 +226,8 @@ restarting an interrupted calibration, and E-stop priority over a local UP.
   `digitalWrite(pin, 1)` compiles here. The board build
   (`scripts/compile-firmware.sh`) remains the authority on what compiles.
   The host build does **not** generate Arduino's automatic function
-  prototypes: declare a function before using it. Sketch-local `.cpp`
-  files are not compiled.
+  prototypes: declare a function before using it. Of the mbed OS API only
+  `mbed::PwmOut` is provided.
 - Libraries other than ArduinoBLE, `Arduino_BMI270_BMM150`,
   `Arduino_APDS9960` and `Arduino_HS300x` (plus this repository's
   `libraries/`) are not available. Add a stand-in under

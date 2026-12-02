@@ -50,6 +50,10 @@ struct World {
 };
 
 // --------------------------------------------------------------- vehicle ---
+// Virtual pins MUX0..MUX7: the inputs of an analog multiplexer (74HC4051).
+// Sensors wired to a mux channel use these instead of a board pin.
+constexpr int kMuxPinBase = 40;
+
 enum class Driver { None, PwmDir, InIn, EnInIn };
 struct MotorConfig {
   Driver driver = Driver::None;
@@ -66,19 +70,35 @@ struct LineSensorConfig {
   double onVolts = 2.8, offVolts = 0.4; // analog output over line / floor
   int onLevel = 1;                      // digital output level over the line
   double spot = 0.004;                  // sensing spot radius (m)
+  // Output while the IR emitters are switched off (ambient only), for boards
+  // that gate the emitters (ir_enable). Negative: emitters always on.
+  double darkVolts = -1.0;
 };
 struct DistanceConfig {
   // IRProximity: reflective IR pair (e.g. LTE-4206 + LTR-4206) through a
   // comparator (LM393): a digital output that switches when an object is
   // within maxRange anywhere in a beam of half-angle halfFov.
-  enum Kind { Ultrasonic, AnalogIR, IRProximity } kind = Ultrasonic;
+  // IRReflect: the same pair read as a raw analog voltage (phototransistor
+  // with a pull-up, no comparator). Emitter off: darkVolts. Emitter on: falls
+  // linearly from darkVolts (object at maxRange or beyond) to nearVolts
+  // (object at fullRange or closer).
+  enum Kind { Ultrasonic, AnalogIR, IRProximity, IRReflect } kind = Ultrasonic;
   std::string name;
   int trig = -1, echo = -1, pin = -1;
   double x = 0, y = 0, yaw = 0;  // mount pose (m, rad)
   double minRange = 0.02, maxRange = 2.0, noise = 0.002;
   double halfFov = 0.0;          // rad (IRProximity)
   int onLevel = 0;               // IRProximity output level with an object in range
+  double fullRange = 0.05, darkVolts = 3.25, nearVolts = 1.0;  // IRReflect
 };
+// 74HC4051: S0..S2 select which MUXn virtual pin appears on the output pin.
+struct MuxConfig { int s0 = -1, s1 = -1, s2 = -1, out = -1; };
+// Motor-enable latch (e.g. 74HC74): a rising edge on `arm` sets Q while the
+// battery is at or above minVolts; Q clears when the battery drops below it.
+// Motors whose sleep pin is `arm` run only while arm is HIGH and Q is set.
+// Q can be read back on pin `q` (3.3 V when set).
+struct LatchConfig { int arm = -1, q = -1; double minVolts = 0.0; };
+struct FixedInput { int pin = -1; double volts = 3.3; };  // e.g. a pulled-up nFAULT
 struct BatteryConfig {
   int pin = -1;
   double divider = 3.0;  // V_battery / V_pin
@@ -104,6 +124,10 @@ struct VehicleConfig {
   std::vector<LineSensorConfig> lineSensors;
   std::vector<DistanceConfig> distance;
   BatteryConfig battery;
+  MuxConfig mux;
+  LatchConfig latch;
+  int irEnable = -1;  // pin that switches every IR emitter on (HIGH); -1: always on
+  std::vector<FixedInput> fixedInputs;
   std::string source = "(built-in default vehicle)";
 
   static VehicleConfig load(const std::string& path);
@@ -139,6 +163,8 @@ class Vehicle : public ScriptedIO {
   double speed = 0, yawRate = 0, accel = 0;
   double batteryVolts = 7.4;
   double sensedTemp = 0;  // lagged temperature at the sensor, deg C
+  bool latchQ = false;    // motor-enable latch (LatchConfig)
+  int armLevel = 0;       // last level seen on the latch's arm pin
   double travelled = 0;
   uint64_t timeUs = 0, stepUs = 500;
   bool colliding = false;
@@ -153,6 +179,7 @@ class Vehicle : public ScriptedIO {
   Vec2 sensorPosition(double x, double y) const;
   double distanceReading(size_t i) const;  // metres, +inf if no echo
   double lineOffset() const;                // sensor bar to nearest centreline
+  bool emittersOn() const;                  // IR emitters lit (see ir_enable)
 
   void sync(Board& b) override { advanceTo(b.now()); }
   bool analogInput(Board& b, int pin, double& volts) override;

@@ -4,6 +4,7 @@
 #include <Arduino_APDS9960.h>
 #include <Arduino_BMI270_BMM150.h>
 #include <Arduino_HS300x.h>
+#include <mbed.h>
 #include <algorithm>
 #include <cctype>
 #include <cstdio>
@@ -248,6 +249,18 @@ void analogWrite(pin_size_t pin, int value) {
   p.mode = OUTPUT;
   p.pwm = true;
   p.duty = static_cast<double>(v) / full;
+  p.out = p.duty >= 0.5 ? 1 : 0;
+  b.logPin(pin, p.duty);
+  if (b.io) b.io->outputChanged(b, pin);
+}
+
+void fwsimPwmWrite(PinName pin, float duty) {  // mbed::PwmOut::write
+  Board& b = cur();
+  b.spend(b.ioCallUs);
+  auto& p = pinRef(b, pin);
+  p.mode = OUTPUT;
+  p.pwm = true;
+  p.duty = std::max(0.0, std::min(1.0, static_cast<double>(duty)));
   p.out = p.duty >= 0.5 ? 1 : 0;
   b.logPin(pin, p.duty);
   if (b.io) b.io->outputChanged(b, pin);

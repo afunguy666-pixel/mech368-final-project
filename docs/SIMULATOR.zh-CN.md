@@ -56,8 +56,8 @@ bash scripts/run-fw-sim.sh --list
 | 引脚 | `pinMode`、`digitalWrite/Read`、`analogWrite/Read`（含分辨率设置）、`attachInterrupt`（CHANGE/RISING/FALLING）、`noInterrupts`、`pulseIn`，以及 Nano 33 BLE 的引脚编号（`D0`–`D13`、`A0`–`A7`、`LEDR/G/B`）。 |
 | 串口 | 输出会带时间戳记录下来。场景脚本可以向串口输入字符。 |
 | BLE | ArduinoBLE 1.4 外设端和中心端的常用子集：广播/扫描/连接/发现服务/订阅、无响应写入、通知、事件回调（在 `BLE.poll()` 内执行）。无线链路：10 ms 加 0–5 ms 延迟，按顺序送达，2 s 监督超时，连接/发现/订阅这些阻塞调用的耗时是随机的。可注入的故障：丢包、比特翻转、单向阻断（"连着但不通"）、超出范围、开发板断电。 |
-| 小车 | 电机驱动类型 `pwm_dir`、`in_in`（DRV8833 式）、`en_in_in`（L298N/TB6612 式），都可以加一个可选的 `sleep=` 引脚，它为低电平时驱动输出关闭。电机转速一阶响应，随电池电压缩放，带死区；精确的差速运动学；会触发你的中断函数的正交编码器；碰撞检测用一个圆（半径 `body_radius`，圆心在轮轴前方 `body_offset` 处）。 |
-| 传感器 | 胶带上方的模拟/数字反射式巡线传感器；HC-SR04 式超声波（触发脉冲 + `pulseIn`）；Sharp 式模拟红外测距；经比较器输出的反射式红外避障对管（`ir_proximity`：物体进入 `fov_deg` 波束内的 `range` 距离时数字输出翻转）；比较器输出的巡线传感器也能用 `analogRead` 读（0 V / 3.3 V）；电池分压；由小车运动算出的 IMU 陀螺仪/加速度计/磁力计（带零偏和噪声）；由脚本给出的 APDS 手势和接近度；HS300x 温度取自场地温度场，带一阶滞后、噪声和偏移（假定每次读取阻塞约 10 ms）。遥控器的 IMU 跟随脚本设定的手部倾斜。 |
+| 小车 | 电机驱动类型 `pwm_dir`、`in_in`（DRV8833 式）、`en_in_in`（L298N/TB6612 式），都可以加一个可选的 `sleep=` 引脚，它为低电平时驱动输出关闭。`mbed::PwmOut` 的占空比和 `analogWrite` 进入同一组引脚。`latch arm=引脚 q=引脚 min_volts=电压`：电机许可锁存器（RevD 的 74HC74），`arm` 上升沿置位，电池低于 `min_volts` 时清零；`sleep=` 接 arm 引脚的电机只有两者都成立时才转。电机转速一阶响应，随电池电压缩放，带死区；精确的差速运动学；会触发你的中断函数的正交编码器；碰撞检测用一个圆（半径 `body_radius`，圆心在轮轴前方 `body_offset` 处）。 |
+| 传感器 | 胶带上方的模拟/数字反射式巡线传感器；HC-SR04 式超声波（触发脉冲 + `pulseIn`）；Sharp 式模拟红外测距；经比较器输出的反射式红外避障对管（`ir_proximity`：物体进入 `fov_deg` 波束内的 `range` 距离时数字输出翻转）；比较器输出的巡线传感器也能用 `analogRead` 读（0 V / 3.3 V）；不经比较器、直接读模拟电压的红外对管（`ir_reflect`：物体从 `max` 移近到 `full` 距离时，电压从 `dark` 降到 `near`）；74HC4051 模拟开关（`mux s0= s1= s2= out=`，传感器改用虚拟引脚 `MUX0`–`MUX7`）；红外发射管总开关（`ir_enable pin=`，它为低电平时，带 `dark=` 的巡线传感器和 `ir_reflect` 输出环境光电平）；固定电平的模拟输入，例如带上拉的 nFAULT（`input pin= volts=`）；电池分压；由小车运动算出的 IMU 陀螺仪/加速度计/磁力计（带零偏和噪声）；由脚本给出的 APDS 手势和接近度；HS300x 温度取自场地温度场，带一阶滞后、噪声和偏移（假定每次读取阻塞约 10 ms）。遥控器的 IMU 跟随脚本设定的手部倾斜。 |
 | 场地 | `sim/worlds/*.world`：胶带线、椭圆环、方块、圆形障碍、直角或圆角边界墙，以及温度场（`ambient` 加上 `heat` 热点/冷点）。固件链路场景都在 `course.world` 上运行。 |
 
 车辆文件描述硬件，场地文件描述赛道。
@@ -135,7 +135,8 @@ Nano 33 BLE 的 RGB 引脚上的 LED 是低电平点亮。
 ## 测试你自己的程序
 
 每个 `firmware/<名字>/<名字>.ino` 和 `sim/examples/<名字>/<名字>.ino`
-都会以程序名 `<名字>` 自动编译进来。想试一个改动又不想动原文件，
+都会以程序名 `<名字>` 自动编译进来；`firmware/<组>/<名字>/<名字>.ino` 的程序名是 `<组>/<名字>`
+（例如 `revd/CarMain`）。程序文件夹里的 `.cpp` 也会编译，每个文件单独编译，放在该程序的命名空间里。想试一个改动又不想动原文件，
 可以把程序文件夹复制到别处，给文件夹和 `.ino` 改名，然后替换进现有场景：
 
 ```bash
@@ -150,6 +151,8 @@ FWSIM_SKETCHES=/path/to/remote_v2 bash scripts/run-fw-sim.sh --seeds 10 --sketch
 `ir_tracker_lm393.vehicle` 上运行 `libraries/Mech368Line`（标定后的红外阵列、PD 巡线、
 90° 弯道、绕锥桶）。它的 `track_*` 场景见 [LINE_FOLLOWING.zh-CN.md](LINE_FOLLOWING.zh-CN.md)。
 `robot_track_*` 场景在直连车型上运行车载和遥控两份固件，检查整圈绕障、心跳中断时的 D8 电平、标定中断后的重启，以及急停和本地向上手势同时到达时的优先级。
+
+`revd_*` 场景在 `sim/vehicles/revd_tracker.vehicle`（RevD 的模拟开关、发射管开关、ARM 锁存、`mbed::PwmOut` 电机驱动）上原样运行 `firmware/revd/CarMain` 和 `firmware/revd/Remote`。结果见 [LINE_FOLLOWING.zh-CN.md](LINE_FOLLOWING.zh-CN.md#revd-固件仿真)。
 
 ## 对第一阶段固件的发现（2026-11-21）
 
@@ -188,7 +191,7 @@ FWSIM_SKETCHES=/path/to/remote_v2 bash scripts/run-fw-sim.sh --seeds 10 --sketch
 - Arduino API 的替身是一个宽松的子集，例如 `digitalWrite(pin, 1)` 在这里能编译。
   能否编译以开发板构建（`scripts/compile-firmware.sh`）为准。
   电脑上的构建**不会**像 Arduino 那样自动生成函数原型：函数要先声明再使用。
-  程序文件夹里自带的 `.cpp` 文件不会被编译。
+  mbed OS 的 API 只提供了 `mbed::PwmOut`。
 - 除了 ArduinoBLE、`Arduino_BMI270_BMM150`、`Arduino_APDS9960` 和 `Arduino_HS300x`
   （以及本仓库的 `libraries/`）之外，其他库都不可用。如果需要，请在
   `sim/fwsim/hostduino/` 下添加替身。

@@ -1,0 +1,49 @@
+# RevD Main board (hardware/main-revd) on the team's SolidWorks chassis, wired as
+# firmware/revd/CarMain/config.h (BOARD_REVD) expects. Chassis, wheel and
+# sensor-position numbers are the same as ir_tracker.vehicle; motor, optical
+# and latch numbers are assumptions until measured on the bench.
+# Floor frame: x forward, y left, metres from the drive axle midpoint.
+track_width 0.092
+wheel_radius 0.0325
+nose_down_deg 0
+body_radius 0.075
+body_offset 0.01525
+body_plan ir_tracker_underside.png -0.050 -0.056 0.086 0.056
+motor_max_speed 30        # wheel rad/s at full duty (assumed, as ir_tracker)
+motor_time_constant 0.08
+motor_deadband 0.08
+# 4xAA -> buck-boost -> VSW 5 V feeds the DRV8833, so motor speed does not
+# follow the pack voltage: nominal = pack voltage.
+nominal_voltage 5.6
+battery pin=A7 divider=3.2 volts=5.6 drain_per_min=0
+
+# Adafruit #3297 DRV8833: IN1 carries the PWM (mbed::PwmOut), IN2 the direction.
+# nSLEEP = ARM (D10) AND the 74HC74 latch. The latch is set by a rising edge on
+# ARM and cleared by the TPS3808 undervoltage monitor; Q is read back on mux Y7.
+motor left  in_in in1=D6 in2=D7 sleep=D10
+motor right in_in in1=D9 in2=D8 sleep=D10
+latch arm=D10 q=MUX7 min_volts=4.0   # pack voltage where VSW sags (assumed)
+input pin=A6 volts=3.3               # DRV8833 nFAULT, pulled up: no fault
+
+# Encoders on D2/D3 (left) and D4/D5 (right). CarMain counts both edges of A:
+# ENC_COUNTS_PER_REV 1400 -> 700 channel-A pulses per wheel revolution (TODO in config.h).
+encoder left  a=D2 b=D3 ppr=700
+encoder right a=D4 b=D5 ppr=700
+
+# 74HC4051: S0..S2 = A0..A2, common output on A3. Q1 (D11) switches every IR
+# emitter; CarMain reads each channel with the emitters off and on and uses the
+# difference. Phototransistors pull up to 3.3 V: dark = no IR reaches them.
+mux s0=A0 s1=A1 s2=A2 out=A3
+ir_enable pin=D11
+# Self-built line sensors on J5: Y0 L2, Y1 L1, Y3 R1S, Y4 R2S (Y2 LC not fitted).
+# Same spots as ir_tracker.vehicle: 75.75 mm ahead of the axle, y = +-10/+-30 mm.
+line_sensor L2  pin=MUX0 x=0.07575 y=0.030  on=2.9 off=0.5 dark=3.25 spot=0.004
+line_sensor L1  pin=MUX1 x=0.07575 y=0.010  on=2.9 off=0.5 dark=3.25 spot=0.004
+line_sensor R1S pin=MUX3 x=0.07575 y=-0.010 on=2.9 off=0.5 dark=3.25 spot=0.004
+line_sensor R2S pin=MUX4 x=0.07575 y=-0.030 on=2.9 off=0.5 dark=3.25 spot=0.004
+# LTE-4206 + LTR-4206 pairs on J6 (Y5 OBSL, Y6 OBSR), facing straight ahead.
+# Full signal (1.0 V lit) at 5 cm or closer, none beyond 12 cm (assumed).
+ir_reflect OBSL pin=MUX5 x=0.07825 y=0.020  yaw_deg=0 full=0.05 max=0.12 fov_deg=20 dark=3.25 near=1.0
+ir_reflect OBSR pin=MUX6 x=0.07825 y=-0.020 yaw_deg=0 full=0.05 max=0.12 fov_deg=20 dark=3.25 near=1.0
+gyro bias=0.3 noise=0.05
+temperature tau=2.0 noise=0.05 offset=0

@@ -142,6 +142,42 @@ bash scripts/run-fw-sim.sh --seeds 10 track_serpentine track_cones track_cones_l
 
 旧版车体的压力测试还覆盖了轮径差、陀螺仪零偏、较慢的电机、模糊光斑及锥桶移位。本轮按水平地面、刚性车轮和固定的光学响应计算。环境红外、地面反射率变化、轮胎打滑及实际镜面离地高度仍需台架测量。
 
+## RevD 固件仿真
+
+`firmware/revd/CarMain` 和 `firmware/revd/Remote` 原样编译进仿真器（2026-12-02），车型文件是 `sim/vehicles/revd_tracker.vehicle`。车体、轮子、探头位置和 `ir_tracker.vehicle` 相同；板上硬件按 `config.h` 的 `BOARD_REVD` 接线建模：
+
+| 硬件 | 仿真模型 |
+| --- | --- |
+| 74HC4051 | A0–A2 选通道，A3 读出。Y0 L2、Y1 L1、Y3 R1S、Y4 R2S、Y5 OBSL、Y6 OBSR、Y7 LATCHQ |
+| Q1 发射管开关（D11） | 关时各路输出环境光电平 3.25 V；开时白底 0.5 V、黑线 2.9 V。固件用两次读数的差 |
+| 避障对管 | 物体在 12 cm 外无信号，5 cm 内亮读数降到 1.0 V，中间线性（假设值） |
+| DRV8833 | IN1 由 `mbed::PwmOut` 输出 PWM，IN2 定方向 |
+| ARM + 74HC74 | D10 上升沿置位锁存；nSLEEP = ARM 与锁存同时为高；Y7 回读 |
+| nFAULT（A6）、电池（A7） | nFAULT 上拉无故障；电池 5.6 V，分压 3.2 |
+
+场景按 README 的操作步骤进行：串口输入 `k`，3 秒内手推车体横向 ±60 mm 来回两次，把车放回起点，再在遥控器上长按 START 1 秒（ARM AUTO）。
+
+```bash
+bash scripts/run-fw-sim.sh --seeds 10 revd_track_serpentine revd_track_cones revd_remote_power_off
+```
+
+| 场景 | 结果（种子 1–10） |
+| --- | --- |
+| `revd_track_serpentine` | 10/10。四路标定都通过；6 个弯全过；直道最大偏差 4–5 mm，弯道 31 mm；武装后约 13.4 s 到终点 |
+| `revd_track_cones` | 10/10。在第一个锥桶前约 6 cm 停车并保持 AUTO 等待（`obstacleStep()` 没有绕障） |
+| `revd_remote_power_off` | 10/10。遥控器断电后，从最后一条送达的命令到 ARM 拉低约 509 ms（500 ms 超时 + 一个控制周期），原因报 `BLE link lost` |
+
+**鲁棒性**（`revd_track_serpentine`，每项 10 次，`AUTO_BASE_SPEED` 0.45）：光斑半径 8 mm、探头侧移 3 mm、胶带 45/55 mm、左轮小 4%、死区 0.15、最高转速 15/20/45 rad/s 都是 10/10。电机响应变慢时弯道摆幅变大：时间常数 0.15 s 为 7/10，0.20 s 为 0/10（弯道 48 mm），0.30 s 还会擦到场地边界。最高转速加倍（60 rad/s）也是 0/10（弯道 45 mm）。即使这些情况，6 个弯也都过了，失败的是偏差门限。把 `AUTO_BASE_SPEED` 降到 0.35，时间常数 0.20 s 和 60 rad/s 都恢复 10/10；降到 0.25，时间常数 0.30 s 也是 10/10，最慢的电机（15 rad/s）52.5 s 跑完。
+
+**发现：**
+
+1. 50 mm 胶带配 ±10/±30 mm 探头时，简单的加权平均 + PID 就能过 90° 弯：弯道里 PID 饱和，车近似原地转。
+2. **固件没有终点判断。** 现在的场地文件在终点外有边界墙，避障对管看到墙，`obstacleStep()` 让车停住，但仍处于 AUTO。把墙去掉再跑，丢线搜索原地转时又找到刚走过的线，车会掉头沿赛道往回开，不会停（10/10 都这样）。实际场地终点外如果没有墙，或者避障门限调得更近，就会出现这个问题。可以在丢线时判断：丢线前线在中间（`|lastLinePos|` 小），说明是线的尽头，直接停车，不做原地搜索。
+3. 速度建议：先用 `AUTO_BASE_SPEED` 0.30–0.35，量出电机时间常数和最高转速后再往上加。
+4. 遇到锥桶只停车等待，要完成绕障任务需要在 `obstacleStep()` 里加绕行。
+
+电机、光学、避障距离和锁存阈值都是假设值；`OBS_THRESHOLD` 600 和这里的避障模型一起决定停车距离，实车要重新量。
+
 ## 参考资料
 
 - Pololu QTRSensors 库（标定、加权平均求线位置）：https://github.com/pololu/qtr-sensors-arduino

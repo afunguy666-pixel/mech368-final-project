@@ -61,6 +61,9 @@ constexpr int NUM_DIGITAL_PINS = 26;
 #define F(s) (s)
 #define PROGMEM
 #define digitalPinToInterrupt(p) (p)
+// mbed core: PinName for mbed::PwmOut and friends (see mbed.h).
+typedef int PinName;
+inline PinName digitalPinToPinName(int pin) { return pin; }
 
 template <class T, class L>
 auto min(const T& a, const L& b) -> decltype((b < a) ? b : a) {
