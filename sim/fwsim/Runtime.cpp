@@ -488,7 +488,7 @@ fwsim::ImuSample imuSample(Board& b) {
 }
 }  // namespace
 
-int BoschSensorClass::begin() { cur().spend(2000); return 1; }
+int BoschSensorClass::begin(CfgBoshSensor_t) { cur().spend(2000); return 1; }
 int BoschSensorClass::accelerationAvailable() {
   Board& b = cur(); b.spend(b.ioCallUs);
   return newSample(imuState()[b.id].accel, b.now(), accelerationSampleRate());

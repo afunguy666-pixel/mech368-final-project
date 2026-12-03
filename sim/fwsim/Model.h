@@ -5,6 +5,7 @@
 #ifndef FWSIM_MODEL_H
 #define FWSIM_MODEL_H
 
+#include "MotorPlant.h"
 #include "Runtime.h"
 #include <functional>
 #include <limits>
@@ -117,6 +118,14 @@ struct VehicleConfig {
   double deadband = 0.06;         // |duty| below this does not move the wheel
   double nominalVolts = 7.4;
   double leftScale = 1.0, rightScale = 1.0;  // effective wheel radius factors
+  // Optional per-wheel DC motor model (MotorPlant.h) instead of the
+  // first-order speed response above: decay mode from the IN/IN pins,
+  // friction, and floor load. Enabled by `dc_motor` lines.
+  bool dcMotors = false;
+  DcMotorParams dcLeft, dcRight;
+  double floorRoll = 0.0;    // rad/s^2 at each wheel while on the floor
+  double floorScrub = 0.0;   // extra rad/s^2 while the wheels are driven in opposite directions
+  bool lifted = false;       // wheels in the air (bench): no floor load, chassis does not move
   double gyroBiasDps = 0.0, gyroNoiseDps = 0.0;
   double tempTau = 2.0, tempNoise = 0.05, tempOffset = 0.0;  // HS300x model
   MotorConfig left, right;
@@ -169,6 +178,11 @@ class Vehicle : public ScriptedIO {
   uint64_t timeUs = 0, stepUs = 500;
   bool colliding = false;
   int collisions = 0;
+  // Fault injection, index 0 = left, 1 = right. A dead encoder produces no
+  // edges on A or B (the wheel still turns); a dead motor gets no current
+  // (open lead) and only coasts.
+  bool encoderDead[2] = {false, false};
+  bool motorDead[2] = {false, false};
 
   std::function<void(uint64_t, const std::string&)> onEvent;
   std::function<void(uint64_t)> onSample;
@@ -193,6 +207,9 @@ class Vehicle : public ScriptedIO {
  private:
   void step();
   double motorCommand(const MotorConfig& m) const;
+  // Signed drive fraction (driver direction) and decay mode of an IN/IN motor;
+  // Coast while the driver is disabled.
+  Decay motorDrive(const MotorConfig& m, double& u) const;
   void encoderEdges(const EncoderConfig& e, long long& index, double theta, uint64_t t0);
   long long encIndexL = 0, encIndexR = 0;
   std::vector<uint64_t> trigRise, trigFall;

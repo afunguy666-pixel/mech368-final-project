@@ -1,0 +1,2 @@
+wheel,forward_turns,start_count,end_count,delta_count,counts_per_rev,method
+J3-left,3,12542,20869,8327,2775.6667,three marked revolutions by hand with motor disarmed and x4 decoding

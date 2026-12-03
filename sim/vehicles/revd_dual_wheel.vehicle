@@ -1,0 +1,46 @@
+# RevD Main (Nano 33 BLE Sense Rev2) on the team chassis, wired as
+# firmware/revd/RevD_DualWheelBench/config.h expects: J3 left motor, J4 right
+# motor, x4 encoders, gyro on the board fixed to the chassis.
+#
+# Motor and floor numbers are identified from the 2026-12-02 trials
+# (sim/data/revd-20261202, see docs/REVD_DUAL_WHEEL_SIM.zh-CN.md):
+#   dc_motor     bench step and pivot logs, wheels in the air
+#                (left-cal-20-a, bench-forward, bench-left-pivot, bench-right-pivot)
+#   floor_load   closed-loop replay of mounted-straight-a, mounted-left90-a,
+#                mounted-right90-a (inertia factor fixed at 1)
+#   track_width  effective value from gyro yaw vs encoder difference on the same
+#                three runs. The CAD axle spacing is 92 mm; 147.5 mm also absorbs
+#                the wheels' sideways scrub. Wheel radius 32.5 mm is the CAD value,
+#                not measured. Every other trial is kept for validation.
+# Floor frame: x forward, y left, metres from the drive axle midpoint.
+track_width 0.1475
+wheel_radius 0.0325
+body_radius 0.075
+body_offset 0.01525
+nominal_voltage 5.6
+battery pin=A7 divider=3.2 volts=5.6 drain_per_min=0
+
+# Adafruit #3297 DRV8833, IN1 = mbed::PwmOut, IN2 = direction (motors.cpp).
+# MOTOR_R_INVERT 1: the right motor turns the wheel forward with IN2 HIGH.
+# With IN2 LOW the PWM off-state coasts (fast decay); with IN2 HIGH it brakes
+# (slow decay). Forward is fast decay on the left wheel and slow decay on the right.
+motor left  in_in in1=D6 in2=D7 sleep=D10
+motor right in_in in1=D9 in2=D8 sleep=D10 invert
+latch arm=D10 q=MUX7 min_volts=4.0
+input pin=A6 volts=3.3               # DRV8833 nFAULT, pulled up: no fault
+mux s0=A0 s1=A1 s2=A2 out=A3
+
+# Output of scripts/revd-motor-fit.py (w0 rad/s, tau s, f rad/s^2; beta, u0, n
+# shape the fast-decay current). Breakaway friction = kinetic friction.
+dc_motor left  w0=20.263 tau=0.0678 beta=0.1289 f=21.46 u0=0.4802 n=0.0936
+dc_motor right w0=21.684 tau=0.0734 beta=0.0771 f=16.88 u0=0.4191 n=0.0031
+floor_load roll=3.21 scrub=5.28
+
+# x4 decoding: ppr = counts per revolution / 4 (left 2775.67, right 2712.2).
+# ENC_R_INVERT 1: the right channel counts down when the wheel turns forward.
+encoder left  a=D2 b=D3 ppr=693.9167
+encoder right a=D4 b=D5 ppr=678.05 invert
+
+# BMI270 on the board, Z axis vertical. Bias and noise from the stationary
+# baselines of the mounted runs (about -0.5 deg/s, sd 0.03-0.05 deg/s).
+gyro bias=-0.5 noise=0.04

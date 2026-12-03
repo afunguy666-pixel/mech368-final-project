@@ -327,6 +327,22 @@ VehicleConfig VehicleConfig::load(const std::string& path) {
       }
       m.sleep = st.pin("sleep", false);
       m.invert = st.flag("invert");
+    } else if (cmd == "dc_motor") {
+      DcMotorParams& m = side(st) == 0 ? v.dcLeft : v.dcRight;
+      m.w0 = st.num("w0", m.w0);
+      m.tau = st.num("tau", m.tau);
+      m.beta = st.num("beta", m.beta);
+      m.f = st.num("f", m.f);
+      m.fs = st.num("fs", m.f);
+      m.fastExp = st.num("n", m.fastExp);
+      m.fastOffset = st.num("u0", m.fastOffset);
+      if (m.w0 <= 0 || m.tau <= 0) st.fail("dc_motor needs w0 > 0 and tau > 0");
+      v.dcMotors = true;
+    } else if (cmd == "floor_load") {
+      v.floorRoll = st.num("roll", 0.0);
+      v.floorScrub = st.num("scrub", 0.0);
+    } else if (cmd == "wheels_lifted") {
+      v.lifted = true;
     } else if (cmd == "encoder") {
       EncoderConfig& e = side(st) == 0 ? v.encLeft : v.encRight;
       e.a = st.pin("a", true);
@@ -494,6 +510,16 @@ double Vehicle::motorCommand(const MotorConfig& m) const {
   return m.invert ? -u : u;
 }
 
+Decay Vehicle::motorDrive(const MotorConfig& m, double& u) const {
+  u = 0.0;
+  if (!board || !board->started || board->poweredOff) return Decay::Coast;
+  const Board& b = *board;
+  if (m.sleep >= 0 && b.outputFraction(m.sleep) <= 0.5) return Decay::Coast;
+  if (cfg.latch.arm >= 0 && m.sleep == cfg.latch.arm && !latchQ) return Decay::Coast;
+  if (m.driver != Driver::InIn) return Decay::Coast;
+  return inInDecay(b.outputFraction(m.in1), b.outputFraction(m.in2), u);
+}
+
 void Vehicle::encoderEdges(const EncoderConfig& e, long long& index, double theta, uint64_t t0) {
   if (e.a < 0 || e.ppr <= 0) return;
   const double sign = e.invert ? -1.0 : 1.0;
@@ -524,16 +550,28 @@ void Vehicle::step() {
     u = std::max(-1.0, std::min(1.0, u));
     return std::abs(u) < cfg.deadband ? 0.0 : u * cfg.maxWheelSpeed * supply;
   };
-  omegaL += (target(dutyL) - omegaL) * alpha;
-  omegaR += (target(dutyR) - omegaR) * alpha;
+  if (cfg.dcMotors) {
+    double uL = 0, uR = 0;
+    const Decay modeL = motorDead[0] ? Decay::Coast : motorDrive(cfg.left, uL);
+    const Decay modeR = motorDead[1] ? Decay::Coast : motorDrive(cfg.right, uR);
+    const double sL = cfg.left.invert ? -1.0 : 1.0, sR = cfg.right.invert ? -1.0 : 1.0;
+    double load = 0.0;
+    if (!cfg.lifted) load = cfg.floorRoll + ((sL * uL) * (sR * uR) < 0 ? cfg.floorScrub : 0.0);
+    omegaL = sL * dcMotorStep(cfg.dcLeft, sL * omegaL, uL, modeL, load, dt);
+    omegaR = sR * dcMotorStep(cfg.dcRight, sR * omegaR, uR, modeR, load, dt);
+  } else {
+    omegaL += (target(dutyL) - omegaL) * alpha;
+    omegaR += (target(dutyR) - omegaR) * alpha;
+  }
   const uint64_t t0 = timeUs;
   thetaL += omegaL * dt;
   thetaR += omegaR * dt;
-  encoderEdges(cfg.encLeft, encIndexL, thetaL, t0);
-  encoderEdges(cfg.encRight, encIndexR, thetaR, t0);
+  if (!encoderDead[0]) encoderEdges(cfg.encLeft, encIndexL, thetaL, t0);
+  if (!encoderDead[1]) encoderEdges(cfg.encRight, encIndexR, thetaR, t0);
 
-  const double dl = omegaL * dt * cfg.wheelRadius * cfg.leftScale;
-  const double dr = omegaR * dt * cfg.wheelRadius * cfg.rightScale;
+  const double lift = cfg.lifted ? 0.0 : 1.0;
+  const double dl = lift * omegaL * dt * cfg.wheelRadius * cfg.leftScale;
+  const double dr = lift * omegaR * dt * cfg.wheelRadius * cfg.rightScale;
   const double ds = (dl + dr) / 2.0, dyaw = (dr - dl) / cfg.trackWidth;
   Pose2 next = pose;
   const double half = dyaw / 2.0;

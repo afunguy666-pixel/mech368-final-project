@@ -8,9 +8,13 @@
 
 #include <Arduino.h>
 
+// Arduino_BMI270_BMM150 >= 1.2: begin() takes which sensors to configure.
+// The BMI270 (accelerometer + gyroscope) is configured in every mode.
+enum CfgBoshSensor_t { BOSCH_ACCELEROMETER_ONLY, BOSCH_MAGNETOMETER_ONLY, BOSCH_ACCEL_AND_MAGN };
+
 class BoschSensorClass {
  public:
-  int begin();
+  int begin(CfgBoshSensor_t cfg = BOSCH_ACCEL_AND_MAGN);
   void end() {}
   void debug(Stream&) {}
   int readAcceleration(float& x, float& y, float& z);
