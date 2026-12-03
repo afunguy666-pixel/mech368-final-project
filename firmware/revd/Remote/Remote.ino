@@ -160,11 +160,16 @@ void loop() {
     return;
   }
 
-  if (carState == ST_MANUAL && !tilt.ready(now)) stopPending = true;
+  const bool tiltStop = !stopPending && carState == ST_MANUAL && !tilt.ready(now);
+  if (tiltStop) stopPending = true;
   if (stopPending) {
-    if (newStop || now - lastSendMs >= SEND_MS) {
+    if (newStop || tiltStop || now - lastSendMs >= SEND_MS) {
       send(OP_ESTOP, 0, 0, true);
       lastSendMs = now;
+      if (tiltStop) {
+        Serial.print("TILT ESTOP: ");
+        Serial.println(tilt.stopReason(now));
+      }
     }
     return;
   }

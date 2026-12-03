@@ -13,7 +13,7 @@ class TiltDrive {
   // With the board component side up, swap axes or signs here for a rotated tray.
   static constexpr bool swapAxes = false;
   static constexpr int pitchSign = 1, rollSign = 1;
-  static constexpr float deadbandDeg = 5, fullScaleDeg = 22;
+  static constexpr float deadbandDeg = 5, fullScaleDeg = 45;
 
   void requestZero() {
     calibrated_ = false;
@@ -21,19 +21,20 @@ class TiltDrive {
     interrupt();
   }
 
-  void interrupt() {
+  void interrupt(const char* reason = "return grip to neutral") {
+    interruption_ = reason;
     active_ = filtered_ = false;
     stillSamples_ = 0;
     left_ = right_ = 0;
   }
 
   void sample(uint32_t now, float ax, float ay, float az) {
-    if (now - sampleMs_ >= staleMs) interrupt();
+    if (now - sampleMs_ >= staleMs) interrupt(staleReason);
     const float g2 = ax * ax + ay * ay + az * az;
-    if (!isfinite(g2) || g2 < 0.8f * 0.8f || g2 > 1.2f * 1.2f || az <= 0) {
-      interrupt();
-      return;
-    }
+    if (!isfinite(g2)) return interrupt("invalid IMU reading");
+    if (az <= 0) return interrupt("IMU Z <= 0");
+    if (g2 < 0.8f * 0.8f || g2 > 1.2f * 1.2f)
+      return interrupt("acceleration outside 0.8-1.2 g");
     sampleMs_ = now;
     const float forward = swapAxes ? ay : ax;
     const float side = swapAxes ? ax : ay;
@@ -60,6 +61,9 @@ class TiltDrive {
   }
 
   bool ready(uint32_t now) const { return active_ && now - sampleMs_ < staleMs; }
+  const char* stopReason(uint32_t now) const {
+    return now - sampleMs_ >= staleMs ? staleReason : interruption_;
+  }
   bool neutral(uint32_t now) const { return ready(now) && centeredAngles(); }
   bool calibrated() const { return calibrated_; }
   float pitchDeg() const { return pitch_; }
@@ -70,7 +74,7 @@ class TiltDrive {
     updateMs_ = now;
     WheelCommand out;
     if (!ready(now)) {
-      if (now - sampleMs_ >= staleMs) interrupt();
+      if (now - sampleMs_ >= staleMs) interrupt(staleReason);
       return out;
     }
     if (centeredAngles()) {
@@ -88,6 +92,8 @@ class TiltDrive {
 
  private:
   static constexpr uint32_t staleMs = 100;
+  static constexpr const char* staleReason = "IMU sample gap >= 100 ms";
+  const char* interruption_ = "return grip to neutral";
   static float shape(float angle) {
     const float magnitude = fminf(1, fmaxf(0, (fabsf(angle) - deadbandDeg) /
                                                    (fullScaleDeg - deadbandDeg)));
