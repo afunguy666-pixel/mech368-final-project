@@ -8,6 +8,7 @@ This is not a working robot, a demonstrated safety system, or a submission-ready
 
 | Path | Purpose |
 | --- | --- |
+| [Vehicle assembly (SolidWorks 2025 ZIP)](hardware/vehicle/MECH368-vehicle-SolidWorks.zip) | Extract the entire archive and open `寻线小车装配体.SLDASM`. The assembly uses the plain line sensor bracket. The optional bracket in `Variants/` has a small engraved **1** beside the LTR-4206 receiver row. |
 | `firmware/robot/` | Robot sketch; integration point for BLE, local recovery, and motor gating |
 | `firmware/remote/` | Remote sketch; integration point for pose estimation, BLE, and the E-stop request |
 | `libraries/Mech368Safety/` | Portable state machine shared with the host test |
