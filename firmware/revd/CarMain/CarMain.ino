@@ -5,6 +5,9 @@
 #include "config.h"
 #include "protocol.h"
 #include "pid.h"
+#if USE_J4_SPEED_LOOP
+#include "j4_speed_loop.h"
+#endif
 #include "motors.h"
 #include "encoders.h"
 #include "sensors.h"
@@ -34,8 +37,13 @@ static bool     printSensors = false;
 static bool     gestureOk = false;
 
 static Pid linePid(LINE_KP, LINE_KI, LINE_KD, 0.5f, 1.0f);
+#if USE_J4_SPEED_LOOP
+static J4SpeedLoop j4SpeedL(J4_L_COUNTS_PER_REV, J4_FF_STATIC_PWM, J4_FF_PWM_PER_RADS, J3_KP);
+static J4SpeedLoop j4SpeedR(J4_R_COUNTS_PER_REV, J4_FF_STATIC_PWM, J4_FF_PWM_PER_RADS, J4_KP);
+#else
 static Pid spdPidL(SPEED_KP, SPEED_KI, 0, 0.3f, 0.5f);
 static Pid spdPidR(SPEED_KP, SPEED_KI, 0, 0.3f, 0.5f);
+#endif
 
 static const char* stateName(CarState s) {
   switch (s) {
@@ -60,6 +68,7 @@ static const char* reasonName(StopReason r) {
     case R_LOW_BATTERY:  return "battery critical";
     case R_LINE_LOST:    return "line lost";
     case R_SERIAL:       return "serial";
+    case R_ENCODER:      return "wheel not tracking";
   }
   return "?";
 }
@@ -87,8 +96,13 @@ static void enterDisarmed(StopReason r) {
 
 static void resetControllers() {
   linePid.reset();
+#if USE_J4_SPEED_LOOP
+  j4SpeedL.reset();
+  j4SpeedR.reset();
+#else
   spdPidL.reset();
   spdPidR.reset();
+#endif
   lineLostSince = 0;
 }
 
@@ -99,6 +113,10 @@ static void tryArm(CarState target) {
   }
   bool needLink = (target == ST_MANUAL) || (target == ST_AUTO && REQUIRE_LINK_IN_AUTO);
   if (needLink && !Link::fresh()) { Serial.println("arm refused: remote not linked"); return; }
+  if (target == ST_MANUAL && !Link::neutralDrive()) {
+    Serial.println("arm refused: waiting for a fresh neutral drive command");
+    return;
+  }
 #if HAS_FAULT
   if (frame.fault) { Serial.println("arm refused: driver fault"); return; }
 #endif
@@ -142,6 +160,7 @@ static void handleOp(uint8_t op, StopReason estopReason) {
 }
 
 // ───────── 运动 ─────────
+#if !USE_J4_SPEED_LOOP
 // 轮速环：目标为 -1..1（相对 MAX_WHEEL_CPS），输出 PWM 占空比
 static float wheelOut(float target, float measuredCps, Pid& pid, float dt) {
 #if USE_SPEED_LOOP
@@ -153,6 +172,7 @@ static float wheelOut(float target, float measuredCps, Pid& pid, float dt) {
   return target;
 #endif
 }
+#endif
 
 // 避障策略：按赛道规则修改。默认停车等待，障碍移开后继续巡线。
 static void obstacleStep(float& uL, float& uR) {
@@ -209,6 +229,9 @@ static void controlTick() {
 
   int32_t l, r;
   Encoders::snapshot(l, r);
+#if USE_J4_SPEED_LOOP
+  const uint32_t encoderUs = micros();
+#endif
   speedL += 0.3f * ((l - prevEncL) / dt - speedL);
   speedR += 0.3f * ((r - prevEncR) / dt - speedR);
   prevEncL = l;
@@ -260,7 +283,14 @@ static void controlTick() {
   }
 
   if (state == ST_MANUAL || state == ST_AUTO) {
+#if USE_J4_SPEED_LOOP
+    const float leftDuty = j4SpeedL.update(uL, l, encoderUs);
+    const float rightDuty = j4SpeedR.update(uR, r, encoderUs);
+    if (j4SpeedL.trackingFault() || j4SpeedR.trackingFault()) enterEstop(R_ENCODER);
+    else Motors::set(leftDuty, rightDuty);
+#else
     Motors::set(wheelOut(uL, speedL, spdPidL, dt), wheelOut(uR, speedR, spdPidR, dt));
+#endif
   } else if (state == ST_TEST) {
     Motors::set(uL, uR);                             // 测试用开环
   } else {
@@ -316,6 +346,9 @@ static void handleGesture() {
   if (g == GESTURE_UP && state == ST_ESTOP) {        // 向上挥手 = 本地解除急停
     Serial.println("gesture UP: clear e-stop");
     enterDisarmed(R_NONE);
+  } else if (g == GESTURE_LEFT && state == ST_DISARMED) {
+    Serial.println("gesture LEFT: arm MANUAL");
+    tryArm(ST_MANUAL);
   } else if (g == GESTURE_RIGHT && state == ST_DISARMED) {  // 向右挥手 = 启动自主
     Serial.println("gesture RIGHT: arm AUTO");
     tryArm(ST_AUTO);
@@ -403,6 +436,8 @@ void setup() {
 
 void loop() {
   Link::poll();
+  if (Link::takeLinkLoss() && (state == ST_MANUAL || (state == ST_AUTO && REQUIRE_LINK_IN_AUTO)))
+    enterEstop(R_LINK_LOST);
   uint8_t op;
   while (Link::popCommand(op)) handleOp(op, R_REMOTE);
   handleSerial();

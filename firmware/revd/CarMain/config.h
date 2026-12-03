@@ -116,19 +116,35 @@
 
 // ───────────────────────── 5. 电机与编码器 ─────────────────────────
 #define PWM_FREQ_HZ         20000  // 20 kHz，听不到电机啸叫
-#define MOTOR_L_INVERT      0      // TODO 串口 't' 测试后，哪个轮子反转就把对应项改 1
-#define MOTOR_R_INVERT      0
+#define MOTOR_L_INVERT      0      // J3 正向极性已经过双轮台架验证
+#define MOTOR_R_INVERT      (BOARD == BOARD_REVD)  // J4: positive = clockwise from the bench observation side
 #define MOTOR_DEADBAND      0.02f
 
-#define ENC_X4              0      // 0 = 只用 A 相边沿（×2，中断少一半）；1 = A/B 都用（×4）
-#define ENC_L_INVERT        0      // TODO 轮子正转时计数应增加，否则改 1
-#define ENC_R_INVERT        0
-#define ENC_COUNTS_PER_REV  1400   // TODO 轮子转一圈的计数（电机 PPR × 减速比 × 2 或 4）
+#define ENC_X4              (BOARD == BOARD_REVD)  // RevD 双轮 A/B CHANGE (×4)，洞洞板仍为 A CHANGE (×2)
+#define ENC_L_INVERT        0      // J3 向前手转三圈，计数增加 8327
+#define ENC_R_INVERT        (BOARD == BOARD_REVD)  // J4: bench-positive A edges have A == B (raw -1)
 #define WHEEL_DIAMETER_MM   65.0f  // TODO
 #define MAX_WHEEL_CPS       3000.0f // TODO 满 PWM、架空时的计数/秒，串口 't' 测试可读出
 
-#define USE_SPEED_LOOP      0      // 编码器方向确认无误后改 1，启用轮速闭环
-#define SPEED_KP            0.6f
+#ifndef USE_J4_SPEED_LOOP
+#define USE_J4_SPEED_LOOP   (BOARD == BOARD_REVD)
+#endif
+#if USE_J4_SPEED_LOOP && BOARD != BOARD_REVD
+#error "The J4 speed loop is calibrated for RevD"
+#endif
+#define J4_R_COUNTS_PER_REV (ENC_X4 ? 2712.2f : 1356.1f)  // J4 右轮台架实测
+#define J4_L_COUNTS_PER_REV (ENC_X4 ? (8327.0f / 3.0f) : (8327.0f / 6.0f))
+#define J3_KP               20.0f
+#define J4_KP               25.0f
+// J4 前馈（PWM 计数，0–255）：ff = STATIC + PER_RADS × 目标 rad/s。均为 0 时就是原来的纯 PI。
+// 台架开环测两个占空比 d1、d2 下的稳态转速 w1、w2，然后
+//   PER_RADS = (d2 - d1) / (w2 - w1)，STATIC = d1 - PER_RADS × w1，
+// 填入约 80% 的值，余量留给积分。测量时的衰减模式要和车上一致（见 README）。
+#define J4_FF_STATIC_PWM    0.0f   // TODO 台架实测
+#define J4_FF_PWM_PER_RADS  0.0f   // TODO 台架实测
+
+#define USE_SPEED_LOOP      0      // 旧版归一化速度环，仅在 USE_J4_SPEED_LOOP = 0 时使用
+#define SPEED_KP            0.6f   // 旧版增益
 #define SPEED_KI            4.0f
 
 // ───────────────────────── 6. 运动控制 ─────────────────────────
@@ -139,11 +155,15 @@
 #define LINE_KD             0.05f
 #define LOST_SEARCH_SPEED   0.30f  // 丢线后朝最后一次看到线的方向原地转
 #define LOST_TIMEOUT_MS     1500   // 超时仍找不到线就停机
-#define MANUAL_MAX          0.8f   // 遥控模式最大输出
+#if USE_J4_SPEED_LOOP
+#define MANUAL_MAX          (3.0f / 8.0f)   // 满杆每轮 3 rad/s，与双轮实测一致
+#else
+#define MANUAL_MAX          0.8f
+#endif
 
 // ───────────────────────── 7. 通信与安全 ─────────────────────────
 #define BLE_NAME            "MECH368-CAR-01"  // 每台车改成不同名字，遥控器按名字连接
-#define LINK_TIMEOUT_MS     500    // 超过此时间没收到遥控器任何命令 → 急停
+#define LINK_TIMEOUT_MS     350    // 有效包超时，给 500 ms 停机要求留出调度余量
 #define REQUIRE_LINK_IN_AUTO 1     // 1 = 自主模式也要求遥控器在线，遥控急停始终有效
 #define TELEMETRY_MS        100
 #define DEBUG_PRINT_MS      200

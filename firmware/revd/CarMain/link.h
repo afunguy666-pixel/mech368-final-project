@@ -10,6 +10,8 @@ namespace Link {
   void poll();                        // 每次 loop 调用
   bool connected();
   bool fresh();                       // 已连接且 LINK_TIMEOUT_MS 内收到过命令
+  bool takeLinkLoss();                // 断开或超时后锁存一次，即使同一轮 poll 收到重连数据
+  bool neutralDrive();                // 必须收到本连接的有效零速指令
   bool popCommand(uint8_t& op);       // 除 DRIVE/HEARTBEAT 外的命令，按到达顺序
   Drive drive();                      // 最近一次 DRIVE；断开后归零
   void sendTelemetry(const Telemetry& t);
