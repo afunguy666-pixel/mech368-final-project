@@ -90,7 +90,16 @@
 #define MUX_SETTLE_US       20
 #define IR_SETTLE_US        300    // TODO 发射管开关后光电管的稳定时间，示波器实测后可调小
 #define SENSOR_ACTIVE_LOW   1      // 光电管上拉接法：反光越强，输出电压越低
-#define LINE_IS_DARK        1      // 1 = 白底黑线；0 = 黑底白线
+// 判线方向。只作用于 line.cpp 的“线强度”，不改 sensors.cpp 的原始采样：
+// line[i] = max(关灯 ADC − 开灯 ADC, 0)（SENSOR_ACTIVE_LOW = 1），串口 line= 的含义不变。
+//   1 = line 值较低的一侧算“线”（默认，按“黑线反射弱”的假设）
+//   0 = line 值较高的一侧算“线”
+// 2026-12-03 RevD Y12 左外单路台架（LTE-4206/LTR-4206，木板 + 黑色胶带，当前探头高度）：
+// 黑带的 line[0] 比木板高约 260–360 计数，该台架应设为 0。其余三路和整车尚未验证，
+// 默认值保持 1。记录见 tests/data/line-bench-20261203/README.zh-CN.md。
+#ifndef LINE_IS_DARK
+#define LINE_IS_DARK        1
+#endif
 #define LINE_NOISE_FLOOR    0.15f  // 归一化后低于此值的“线强度”视为背景
 #define LINE_FOUND_THRESH   0.45f  // 最暗的一路超过此值才认为看到线
 #define CALIBRATE_MS        3000   // 校准时长：期间手推车体让每个探头扫过黑线和白底
