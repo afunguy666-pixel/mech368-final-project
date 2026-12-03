@@ -30,13 +30,18 @@ struct Segment {
 struct Recording {
   const char* file;
   Segment seg[3];        // wood before, tape, wood after
+  int partition[2];      // optional: every row split at these first rows of tape / wood-after
+  double partitionDiff[2];
 };
 
 const Recording kRecordings[] = {
   {"2026-12-03T02-43-26-173Z_标定_b993b8bb.csv",
-   {{"wood-before", 1, 19, 3278.8}, {"tape", 24, 39, 3635.1}, {"wood-after", 41, 53, 3319.8}}},
+   {{"wood-before", 1, 19, 3278.8}, {"tape", 24, 39, 3635.1}, {"wood-after", 41, 53, 3319.8}},
+   {0, 0}, {0, 0}},
   {"2026-12-03T02-45-02-164Z_标定_b5e1a1e2.csv",
-   {{"wood-before", 1, 20, 3346.4}, {"tape", 24, 40, 3637.4}, {"wood-after", 42, 52, 3332.9}}},
+   {{"wood-before", 1, 20, 3346.4}, {"tape", 24, 40, 3637.4}, {"wood-after", 42, 52, 3332.9}},
+   // All 52 rows, transitions included: 1-20 wood, 21-40 tape, 41-52 wood.
+   {21, 41}, {271.4, 256.3}},
 };
 
 const double kMinDiff = 200.0;  // pass criterion, ADC counts, tape vs each wood segment
@@ -150,6 +155,15 @@ int main(int argc, char** argv) {
     printf("  raw line[0] mean   wood %.1f | tape %.1f | wood %.1f   tape-wood %+.1f / %+.1f\n",
            raw[0], raw[1], raw[2], raw[1] - raw[0], raw[1] - raw[2]);
     check(raw[1] - raw[0] >= kMinDiff && raw[1] - raw[2] >= kMinDiff, "raw tape - wood >= 200 counts");
+    if (rec.partition[0]) {
+      const int n = int(x.size()), t0 = rec.partition[0], w1 = rec.partition[1];
+      double pw0 = mean(x, 1, t0 - 1), pt = mean(x, t0, w1 - 1), pw1 = mean(x, w1, n);
+      printf("  all rows 1-%d | %d-%d | %d-%d   tape-wood %+.2f / %+.2f\n",
+             t0 - 1, t0, w1 - 1, w1, n, pt - pw0, pt - pw1);
+      check(fabs(pt - pw0 - rec.partitionDiff[0]) <= 0.06 && fabs(pt - pw1 - rec.partitionDiff[1]) <= 0.06,
+            "transition-inclusive differences match write-up");
+      check(pt - pw0 >= kMinDiff && pt - pw1 >= kMinDiff, "transition-inclusive tape - wood >= 200 counts");
+    }
 
     for (int mode = 0; mode < 2; mode++) {
       if (mode == 0) Line::resetCalibration(); else calibrateFrom(x);
