@@ -24,7 +24,7 @@ static StopReason reason = R_NONE;
 static Sensors::Frame frame;
 
 static float    vbatFilt = 0;
-#if HAS_VBAT
+#if HAS_VBAT && USE_VBAT_PROTECTION
 static uint32_t vbatCritSince = 0;
 #endif
 static float    speedL = 0, speedR = 0;      // 编码器计数/秒（滤波后）
@@ -120,7 +120,7 @@ static void tryArm(CarState target) {
 #if HAS_FAULT
   if (frame.fault) { Serial.println("arm refused: driver fault"); return; }
 #endif
-#if HAS_VBAT
+#if HAS_VBAT && USE_VBAT_PROTECTION
   if (vbatFilt > 0.5f && vbatFilt < VBAT_CRIT_V) { Serial.println("arm refused: battery critical"); return; }
 #endif
   if (target == ST_AUTO && !Line::isCalibrated()) Serial.println("warning: line sensors not calibrated");
@@ -248,7 +248,7 @@ static void controlTick() {
     bool needLink = (state == ST_MANUAL) || (state == ST_AUTO && REQUIRE_LINK_IN_AUTO);
     if (isRunning() && needLink && !Link::fresh()) enterEstop(R_LINK_LOST);
   }
-#if HAS_VBAT
+#if HAS_VBAT && USE_VBAT_PROTECTION
   if (vbatFilt > 0.5f && vbatFilt < VBAT_CRIT_V) {
     if (vbatCritSince == 0) vbatCritSince = millis();
     if (isRunning() && millis() - vbatCritSince > VBAT_CRIT_MS) enterEstop(R_LOW_BATTERY);

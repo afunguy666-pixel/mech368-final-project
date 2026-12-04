@@ -113,6 +113,9 @@
 #define VBAT_LOW_V          4.4f   // 4 × 1.10 V：LOW BAT 灯亮
 #define VBAT_CRIT_V         4.0f   // 4 × 1.00 V：持续 VBAT_CRIT_MS 后停机
 #define VBAT_CRIT_MS        500
+// 1 = 电池低于 VBAT_CRIT_V 时拒绝上电并急停。现为 0：只亮 LOW BAT 灯、照常回传电压，不再停电机。
+// 硬件欠压锁存（TPS3808 监测 VSW → 74HC74 → nSLEEP）不受此开关影响。
+#define USE_VBAT_PROTECTION 0
 
 // ───────────────────────── 5. 电机与编码器 ─────────────────────────
 #define PWM_FREQ_HZ         20000  // 20 kHz，听不到电机啸叫
@@ -160,7 +163,7 @@
 #define LOST_SEARCH_SPEED   0.30f  // 丢线后朝最后一次看到线的方向原地转
 #define LOST_TIMEOUT_MS     1500   // 超时仍找不到线就停机
 #if USE_J4_SPEED_LOOP
-#define MANUAL_MAX          (3.0f / 8.0f)   // 满杆每轮 3 rad/s，与双轮实测一致
+#define MANUAL_MAX          (5.0f / 8.0f)   // 满杆每轮 5 rad/s（原 3 rad/s）；满 PWM 下左轮实测模型上限约 18 rad/s
 #else
 #define MANUAL_MAX          0.8f
 #endif
