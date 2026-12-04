@@ -19,3 +19,41 @@ jobs:
           arduino-cli core update-index
           arduino-cli core install arduino:mbed_nano@4.4.1
       - run: bash scripts/compile-firmware.sh
+  rev3-simulation:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - run: python3 tests/test_rev3_geometry.py
+      - run: python3 scripts/run_rev3.py
+      - name: Save simulation reports
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: rev3-simulation-${{ github.sha }}
+          path: build/rev3/reports/
+          if-no-files-found: error
+  revd-firmware:
+    needs: [host-tests, firmware-compile, rev3-simulation]
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: arduino/setup-arduino-cli@v2
+        with:
+          version: '1.5.1'
+      - name: Install Nano core and sketch libraries
+        run: |
+          arduino-cli core update-index
+          arduino-cli core install arduino:mbed_nano@4.6.0
+          arduino-cli lib update-index
+          arduino-cli lib install Arduino_SpiNINA@0.0.2 ArduinoBLE@2.1.1 Arduino_APDS9960@1.0.4 Arduino_BMI270_BMM150@1.2.4
+      - name: Build RevD car and handset
+        run: python3 scripts/build_rev3.py
+      - name: Verify package checksums
+        working-directory: build/rev3/firmware
+        run: sha256sum --check SHA256SUMS
+      - uses: actions/upload-artifact@v4
+        with:
+          name: rev3-firmware-${{ github.sha }}
+          path: build/rev3/firmware/
+          if-no-files-found: error

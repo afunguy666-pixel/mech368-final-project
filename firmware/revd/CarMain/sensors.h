@@ -15,4 +15,7 @@ namespace Sensors {
   void begin();
   void scan(Frame& f);   // RevD 上约 1.2 ms：先读环境光，再点亮发射管读一次
   bool latchSet();
+  void calibrateObstacle(bool background);
+  bool obstacleReady();
+  int obstacleScore(const Frame& f, unsigned i);
 }

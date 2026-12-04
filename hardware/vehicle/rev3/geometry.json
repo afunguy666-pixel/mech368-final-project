@@ -1,0 +1,159 @@
+{
+  "revision": "Rev3",
+  "source_date": "2026-12-04",
+  "status": "SolidWorks assembly and nominal floor projection, pending loaded measurements",
+  "frame": "Floor below the axle midpoint, x forward, y left, z up. Plate coordinates and unpitched line.x_mm and drive.caster_mount_x_mm are exceptions.",
+  "parts": [
+    {
+      "file": "parts/chassis.step",
+      "original": "底盘.STEP",
+      "sha256": "56ae3769f433f71e0c93c080996fd535e2d605d0439b76e725e8a63c611019b6",
+      "size_xyz_mm": [
+        155.317625,
+        71.414284,
+        3.0
+      ]
+    },
+    {
+      "file": "parts/front-battery-holder.step",
+      "original": "电池盒前.STEP",
+      "sha256": "25ea41ca72d74df4a35d128f6c04be3331db2283945efc3ee4f9cb7845ed3d1b",
+      "size_xyz_mm": [
+        68.0,
+        45.0,
+        18.0
+      ]
+    },
+    {
+      "file": "parts/motor-mount-2.step",
+      "original": "电机固定2.STEP",
+      "sha256": "2e5b8b4aedab34d3173a3aac6c3643bdb96c790dd74fe33e3baefaaf17479d8b",
+      "size_xyz_mm": [
+        35.0,
+        16.0,
+        10.0
+      ]
+    }
+  ],
+  "plate_cad_frame": {
+    "source": "Rev3 plate STEP, native part coordinates in mm",
+    "x_bounds_mm": [
+      -64.317625,
+      91.0
+    ],
+    "y_bounds_mm": [
+      -35.707143,
+      35.707143
+    ],
+    "z_bounds_mm": [
+      0.0,
+      3.0
+    ],
+    "motor_hole_x_mm": [
+      -60,
+      -30
+    ],
+    "motor_hole_y_mm": [
+      -27.707142,
+      27.707142
+    ],
+    "front_hole_x_mm": 88.5,
+    "front_hole_y_mm": [
+      -10.0,
+      10.0
+    ],
+    "caster_hole_x_mm": 65.0,
+    "caster_hole_y_mm": [
+      -17.9,
+      17.9
+    ],
+    "axle_center_xyz_mm": [
+      -45,
+      0,
+      -9
+    ]
+  },
+  "drive": {
+    "source": "Left tread radius and centre from the assembly, right mirrored",
+    "wheel_diameter_mm": 45,
+    "wheel_width_mm": 15,
+    "track_mm": 116.414284,
+    "nose_down_deg": 1.29866,
+    "caster_mount_x_mm": 110
+  },
+  "line": {
+    "source": "4206 nominal midpoint ray projected to the floor",
+    "x_mm": 133.5,
+    "projected_x_mm": 133.02423,
+    "y_mm": [
+      -30,
+      -10,
+      10,
+      30
+    ],
+    "inward_tilt_from_vertical_deg": 21.801409,
+    "emitter_clearance_mm": 4.419,
+    "receiver_clearance_mm": 4.537
+  },
+  "obstacle": {
+    "source": "4206 projected emitter tips for 2D rays",
+    "x_mm": 137.661,
+    "receiver_x_mm": 137.514,
+    "y_mm": [
+      -20,
+      20
+    ],
+    "yaw_deg": 0,
+    "emitter_height_mm": 23.63,
+    "receiver_height_mm": 17.132
+  },
+  "collision": {
+    "source": "Union of outward-rounded projected boxes. The disk bounds the union.",
+    "radius_mm": 100,
+    "offset_x_mm": 50,
+    "boxes_xmin_xmax_abs_y_mm": {
+      "wheels_and_mounts": [
+        -22.5,
+        22.5,
+        65.708
+      ],
+      "plate_and_caster": [
+        -19.2,
+        136.3,
+        35.71
+      ],
+      "front_optics_and_brackets": [
+        123,
+        142,
+        35.5
+      ],
+      "board": [
+        16,
+        117,
+        50
+      ],
+      "battery_holders": [
+        30,
+        101,
+        39.71
+      ]
+    }
+  },
+  "course_cylinder_diameter_mm": 150.0,
+  "plate_fits_upright": false,
+  "assembly": {
+    "archive": "Rev3-CAD.zip",
+    "sha256": "a633f1dbd9196af6adf3d29bf6a9a10e9870a04c0a2dddf3a599d637eb0c53b6",
+    "source_sldasm_before_pack_sha256": "326ec0386fa3d4afd62a5e841723d7588c488f0acf0b028bb85fd2702f229bcb",
+    "assumptions": [
+      "Mirror the single modeled left wheel and mount across y = 0",
+      "Exclude two hidden PCB supports",
+      "Rigid wheels and caster on a flat floor, nominal seated lenses"
+    ],
+    "projected_size_xyz_mm": [
+      164.281,
+      131.414,
+      99.719
+    ]
+  }
+}

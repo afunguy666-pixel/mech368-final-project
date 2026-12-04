@@ -10,7 +10,7 @@
 enum CmdOp : uint8_t {
   OP_HEARTBEAT  = 0x00,  // 无参数
   OP_ESTOP      = 0x01,  // 急停（任何状态）
-  OP_CLEAR      = 0x02,  // 解除急停 → 待机，电机仍不转
+  OP_CLEAR      = 0x02,  // Reserved for compatibility. Unlock only with a local UP gesture.
   OP_ARM_MANUAL = 0x03,  // 待机 → 遥控驾驶
   OP_ARM_AUTO   = 0x04,  // 待机 → 自主巡线
   OP_DRIVE      = 0x05,  // int8 左轮, int8 右轮，-100..100，仅遥控模式生效
@@ -23,7 +23,7 @@ enum CarState : uint8_t {
   ST_DISARMED = 0,  // 待机：电机断开，等待授权
   ST_MANUAL,        // 遥控驾驶
   ST_AUTO,          // 自主巡线 + 避障
-  ST_ESTOP,         // 急停：需遥控 CLEAR 或本地手势解除
+  ST_ESTOP,         // Latched until a local UP gesture on the car
   ST_CALIBRATE,     // 巡线探头校准
   ST_TEST,          // 串口 't'：两轮依次低速转 1 s，检查方向和编码器
 };

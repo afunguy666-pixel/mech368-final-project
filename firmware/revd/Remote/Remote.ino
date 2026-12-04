@@ -1,11 +1,11 @@
 // MECH 368 手持遥控器（BLE 中心设备）
 // Nano 33 BLE Sense Rev2 随握杆倾斜。USB 串口 115200：m 启动、d 停车、e 急停、
-// c 解除、z 校零、t 查看方向。D2/D3/D4 均为可选按钮。
+// z 校零、t 查看方向。D2/D3/D4 均为可选按钮。急停只能在车上向上挥手解除。
 //
 // 按键均接 GND（内部上拉）：
 //   D2 急停：按下立即发送 ESTOP（大红按钮）
 //   D3 启动：短按 = 遥控驾驶，长按 1 s = 自主巡线
-//   D4 恢复：短按 = 解除急停，长按 1 s = 正常停车（DISARM）
+//   D4 长按 1 s = 正常停车（DISARM）
 
 #include <ArduinoBLE.h>
 #include <Arduino_BMI270_BMM150.h>
@@ -121,7 +121,7 @@ void loop() {
   const bool newStop = key == 'e' || key == 'x' || (stopHeld && !stopPending);
   if (newStop) stopPending = true;
   if (key == 't') printTilt = !printTilt;
-  if (key == 'h' || key == '?') Serial.println("m=manual d=disarm e=estop c=clear z=rezero t=tilt");
+  if (key == 'h' || key == '?') Serial.println("m=manual d=disarm e=estop UP on car=clear z=rezero t=tilt");
   if (key == 'z' && (!linked || carState == ST_DISARMED || carState == ST_ESTOP)) {
     tilt.requestZero();
     Serial.println("Hold grip upright and still");
@@ -174,7 +174,7 @@ void loop() {
     return;
   }
   if (key == 'd' || recover == 3) send(OP_DISARM, 0, 0, true);
-  else if (online && (key == 'c' || recover == 2)) send(OP_CLEAR, 0, 0, true);
+  else if (key == 'c' || recover == 2) Serial.println("Clear E-stop with UP on the car");
   else if (online && start == 3) send(OP_ARM_AUTO, 0, 0, true);
   else if (key == 'm' || start == 2) {
     if (online && carState == ST_DISARMED && tilt.neutral(now)) {

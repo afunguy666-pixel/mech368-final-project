@@ -104,7 +104,9 @@
 #define OBS_MODE OBS_MODE_DIGITAL_LOW
 #endif
 #endif
-#define OBS_THRESHOLD       600    // TODO ANALOG_DIFF 的差值门限（12 位 ADC 计数），按 's' 看 obsRaw 实测后改
+#define OBS_THRESHOLD_LEFT  600    // 12-bit ambient minus lit, provisional
+#define OBS_THRESHOLD_RIGHT 600    // Calibrate each LTE-4206 / LTR-4206 pair
+#define OBS_HYSTERESIS      60
 #define OBS_DEBOUNCE        3      // 连续 N 帧结果一致才改变障碍状态
 
 // ───────────────────────── 4. 电池 ─────────────────────────
@@ -126,7 +128,10 @@
 #define ENC_X4              (BOARD == BOARD_REVD)  // RevD 双轮 A/B CHANGE (×4)，洞洞板仍为 A CHANGE (×2)
 #define ENC_L_INVERT        0      // J3 向前手转三圈，计数增加 8327
 #define ENC_R_INVERT        (BOARD == BOARD_REVD)  // J4: bench-positive A edges have A == B (raw -1)
-#define WHEEL_DIAMETER_MM   65.0f  // TODO
+#define WHEEL_DIAMETER_MM   45.0f
+#define TRACK_MM            116.414284f
+#define BAR_AHEAD_MM        133.02f
+#define YAW_SIGN            1.0f  // Positive Z for a left turn. Verify after mounting.
 #define MAX_WHEEL_CPS       3000.0f // TODO 满 PWM、架空时的计数/秒，串口 't' 测试可读出
 
 #ifndef USE_J4_SPEED_LOOP
@@ -157,11 +162,6 @@
 // ───────────────────────── 6. 运动控制 ─────────────────────────
 #define CONTROL_HZ          100
 #define AUTO_BASE_SPEED     0.55f  // 自主模式直道速度（-1..1，1 = 8 rad/s）：0.55 ≈ 4.4 rad/s（原 0.45 ≈ 3.6）
-#define LINE_KP             0.6f
-#define LINE_KI             0.0f
-#define LINE_KD             0.05f
-#define LOST_SEARCH_SPEED   0.30f  // 丢线后朝最后一次看到线的方向原地转
-#define LOST_TIMEOUT_MS     1500   // 超时仍找不到线就停机
 #if USE_J4_SPEED_LOOP
 #define MANUAL_MAX          (5.0f / 8.0f)   // 满杆每轮 5 rad/s（原 3 rad/s）；满 PWM 下左轮实测模型上限约 18 rad/s
 #else

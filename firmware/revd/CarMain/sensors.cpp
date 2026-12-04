@@ -29,6 +29,39 @@ namespace {
 
   bool obsState[2] = {false, false};
   uint8_t obsCount[2] = {0, 0};
+  int threshold[2] = {OBS_THRESHOLD_LEFT, OBS_THRESHOLD_RIGHT};
+  int backgroundMax[2] = {};
+  bool haveBackground = false, ready = true, collectingFloor = false;
+  unsigned remaining = 0;
+  uint32_t sum[2] = {};
+  int low[2] = {}, high[2] = {};
+
+  void collectObstacle(const Sensors::Frame& f) {
+    if (!remaining) return;
+    for (unsigned i = 0; i < 2; ++i) {
+      const int v = f.obsRaw[i];
+      sum[i] += v;
+      if (v < low[i]) low[i] = v;
+      if (v > high[i]) high[i] = v;
+    }
+    if (--remaining) return;
+    if (collectingFloor) {
+      for (unsigned i = 0; i < 2; ++i) backgroundMax[i] = high[i];
+      haveBackground = true;
+      Serial.println("background recorded; place target and send o");
+      return;
+    }
+    for (unsigned i = 0; i < 2; ++i) {
+      if (low[i] <= backgroundMax[i] + OBS_HYSTERESIS || high[i] >= ADC_MAX - 10) {
+        Serial.println("obstacle calibration refused: weak, noisy or saturated signal");
+        return;
+      }
+    }
+    for (unsigned i = 0; i < 2; ++i) threshold[i] = int(sum[i] / 50);
+    ready = true;
+    Serial.print("obstacle thresholds L/R=");
+    Serial.print(threshold[0]); Serial.print('/'); Serial.println(threshold[1]);
+  }
 
   bool debounce(uint8_t i, bool raw) {
     if (raw == obsState[i]) {
@@ -39,6 +72,30 @@ namespace {
     }
     return obsState[i];
   }
+}
+
+void Sensors::calibrateObstacle(bool background) {
+  if (remaining) { Serial.println("wait for obstacle scan"); return; }
+  ready = false;
+  if (!background && !haveBackground) {
+    Serial.println("obstacle calibration refused: send b first");
+    return;
+  }
+  collectingFloor = background;
+  if (background) haveBackground = false;
+  remaining = 50;
+  for (unsigned i = 0; i < 2; ++i) {
+    sum[i] = high[i] = 0;
+    low[i] = ADC_MAX;
+  }
+}
+
+bool Sensors::obstacleReady() { return ready; }
+
+int Sensors::obstacleScore(const Frame& f, unsigned i) {
+  if (!(i == 0 ? f.obstacleL : f.obstacleR)) return 0;
+  // Compare channels relative to their own trigger values.
+  return 1 + 1000L * f.obsRaw[i] / threshold[i];
 }
 
 void Sensors::begin() {
@@ -80,12 +137,13 @@ void Sensors::scan(Frame& f) {
     bool raw = litO[i] < ADC_MAX / 2;           // 成品模块：有障碍输出低
 #else
     f.obsRaw[i] = reflect(ambO[i], litO[i]);
-    bool raw = f.obsRaw[i] > OBS_THRESHOLD;
+    bool raw = f.obsRaw[i] > threshold[i] - (obsState[i] ? OBS_HYSTERESIS : 0);
 #endif
     bool s = debounce(i, raw);
     if (i == 0) f.obstacleL = s; else f.obstacleR = s;
   }
 
+  collectObstacle(f);
 #if HAS_VBAT
   f.vbat = analogRead(PIN_VBAT) * (VBAT_ADC_REF / ADC_MAX) * VBAT_DIVIDER;
 #endif

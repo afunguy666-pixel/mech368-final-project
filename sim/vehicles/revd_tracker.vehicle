@@ -1,0 +1,56 @@
+# Rev3 plate with the retained 4206 mounts. See hardware/vehicle/rev3/geometry.json.
+# SI units, x forward and y left from the drive axle. The circle is a broad-phase bound only.
+track_width 0.116414284
+wheel_radius 0.0225
+wheel_width 0.015
+nose_down_deg 1.29866
+body_radius 0.100
+body_offset 0.050
+# Local top-view boxes (xmin xmax half-width), metres. The simulator checks
+# their union at every integration step, including rotation about the axle.
+body_box -0.0225 0.0225 0.065708
+body_box -0.0192 0.1363 0.03571
+body_box 0.1230 0.1420 0.0355
+body_box 0.0160 0.1170 0.0500
+body_box 0.0300 0.1010 0.03971
+# Motor and rolling/scrub fits from 3eb1e2f, 2026-12-02 dual-wheel trials.
+# Transfer to this chassis is provisional. Geometric track is used for yaw.
+dc_motor left  w0=20.263 tau=0.0678 beta=0.1289 f=21.46 u0=0.4802 n=0.0936
+dc_motor right w0=21.684 tau=0.0734 beta=0.0771 f=16.88 u0=0.4191 n=0.0031
+floor_load roll=3.21 scrub=5.28
+# 4xAA -> buck-boost -> VSW 5 V feeds the DRV8833, so motor speed does not
+# follow the pack voltage: nominal = pack voltage.
+nominal_voltage 5.6
+battery pin=A7 divider=3.2 volts=5.6 drain_per_min=0
+
+# Adafruit #3297 DRV8833: IN1 carries the PWM (mbed::PwmOut), IN2 the direction.
+# nSLEEP = ARM (D10) AND the 74HC74 latch. The latch is set by a rising edge on
+# ARM and cleared by the TPS3808 undervoltage monitor; Q is read back on mux Y7.
+motor left  in_in in1=D6 in2=D7 sleep=D10
+motor right in_in in1=D9 in2=D8 sleep=D10 invert
+latch arm=D10 q=MUX7 min_volts=4.0   # pack voltage where VSW sags (assumed)
+input pin=A6 volts=3.3               # DRV8833 nFAULT, pulled up: no fault
+
+# Measured counts per wheel turn / 4 (both edges of both channels).
+encoder left  a=D2 b=D3 ppr=693.9167
+encoder right a=D4 b=D5 ppr=678.05 invert
+
+# 74HC4051: S0..S2 = A0..A2, common output on A3. Q1 (D11) switches every IR
+# emitter; CarMain reads each channel with the emitters off and on and uses the
+# difference. Phototransistors pull up to 3.3 V: dark = no IR reaches them.
+mux s0=A0 s1=A1 s2=A2 out=A3
+ir_enable pin=D11
+# Self-built line sensors on J5: Y0 L2, Y1 L1, Y3 R1S, Y4 R2S (Y2 LC not fitted).
+# 133.5 mm before the pitch projection, y = +-10/+-30 mm.
+# LTE-4206 / LTR-4206. Approximate the left-outer bench span (c928df5)
+# on all four channels. A separate trial reverses the tape polarity.
+line_sensor L2  pin=MUX0 x=0.13350 y=0.030  on=0.32 off=0.58 dark=3.25 spot=0.004
+line_sensor L1  pin=MUX1 x=0.13350 y=0.010  on=0.32 off=0.58 dark=3.25 spot=0.004
+line_sensor R1S pin=MUX3 x=0.13350 y=-0.010 on=0.32 off=0.58 dark=3.25 spot=0.004
+line_sensor R2S pin=MUX4 x=0.13350 y=-0.030 on=0.32 off=0.58 dark=3.25 spot=0.004
+# LTE-4206 + LTR-4206 pairs on J6 (Y5 OBSL, Y6 OBSR), facing straight ahead.
+# Full signal (1.0 V lit) at 3 cm or closer, none beyond 8 cm (assumed).
+ir_reflect OBSL pin=MUX5 x=0.137661 y=0.020  yaw_deg=0 full=0.03 max=0.08 fov_deg=20 dark=3.25 near=1.0
+ir_reflect OBSR pin=MUX6 x=0.137661 y=-0.020 yaw_deg=0 full=0.03 max=0.08 fov_deg=20 dark=3.25 near=1.0
+gyro bias=-0.5 noise=0.05
+temperature tau=2.0 noise=0.05 offset=0

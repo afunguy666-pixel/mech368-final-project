@@ -7,6 +7,8 @@
 #include "pid.h"
 #if USE_J4_SPEED_LOOP
 #include "j4_speed_loop.h"
+#include "navigation.h"
+#include <Arduino_BMI270_BMM150.h>
 #endif
 #include "motors.h"
 #include "encoders.h"
@@ -29,15 +31,34 @@ static uint32_t vbatCritSince = 0;
 #endif
 static float    speedL = 0, speedR = 0;      // 编码器计数/秒（滤波后）
 static int32_t  prevEncL = 0, prevEncR = 0;
-static float    lastLinePos = 0;
-static uint32_t lineLostSince = 0;
 static uint32_t phaseStart = 0;              // 校准 / 测试开始时间
 static uint8_t  testPhase = 0;
 static bool     printSensors = false;
 static bool     gestureOk = false;
+static bool     drainGesture = false;
 
-static Pid linePid(LINE_KP, LINE_KI, LINE_KD, 0.5f, 1.0f);
 #if USE_J4_SPEED_LOOP
+static Navigation nav;
+static bool imuOk = false;
+static uint32_t gyroUs = 0;
+static int stillSamples = 0;
+static float bias = 0, yaw = 0, yawRate = 0;
+
+static void sampleHeading(bool wheelsStill) {
+  const uint32_t now = micros();
+  const uint32_t gap = now - gyroUs;
+  if (gap > 60000) stillSamples = 0;
+  float x, y, z;
+  if (!imuOk || !IMU.gyroscopeAvailable() || !IMU.readGyroscope(x,y,z) || !isfinite(z)) return;
+  gyroUs = now;
+  if (state == ST_DISARMED && wheelsStill && fabsf(z) < 4) {
+    if (stillSamples < 100) ++stillSamples;
+    bias += (z - bias) / stillSamples;
+  } else if (state != ST_AUTO) stillSamples = 0;
+  yawRate = YAW_SIGN * (z - bias);
+  if (state == ST_AUTO) yaw += yawRate * (gap * 1e-6f);
+}
+
 static J4SpeedLoop j4SpeedL(J4_L_COUNTS_PER_REV, J4_FF_STATIC_PWM, J4_FF_PWM_PER_RADS, J3_KP, J4_PWM_LIMIT);
 static J4SpeedLoop j4SpeedR(J4_R_COUNTS_PER_REV, J4_FF_STATIC_PWM, J4_FF_PWM_PER_RADS, J4_KP, J4_PWM_LIMIT);
 #else
@@ -78,6 +99,7 @@ static bool isRunning() { return state == ST_MANUAL || state == ST_AUTO || state
 // ───────── 状态切换 ─────────
 static void enterEstop(StopReason r) {
   Motors::disarm();
+  if (state != ST_ESTOP) drainGesture = true;
   if (state != ST_ESTOP || reason != r) {
     Serial.print("[ESTOP] ");
     Serial.println(reasonName(r));
@@ -95,7 +117,6 @@ static void enterDisarmed(StopReason r) {
 }
 
 static void resetControllers() {
-  linePid.reset();
 #if USE_J4_SPEED_LOOP
   j4SpeedL.reset();
   j4SpeedR.reset();
@@ -103,7 +124,6 @@ static void resetControllers() {
   spdPidL.reset();
   spdPidR.reset();
 #endif
-  lineLostSince = 0;
 }
 
 static void tryArm(CarState target) {
@@ -123,7 +143,21 @@ static void tryArm(CarState target) {
 #if HAS_VBAT && USE_VBAT_PROTECTION
   if (vbatFilt > 0.5f && vbatFilt < VBAT_CRIT_V) { Serial.println("arm refused: battery critical"); return; }
 #endif
-  if (target == ST_AUTO && !Line::isCalibrated()) Serial.println("warning: line sensors not calibrated");
+  if (target == ST_AUTO) {
+#if USE_J4_SPEED_LOOP
+    if (!Line::isCalibrated()) { Serial.println("arm refused: calibrate all four probes"); return; }
+    if (!Sensors::obstacleReady()) { Serial.println("arm refused: finish obstacle calibration"); return; }
+    if (stillSamples < 40 || micros() - gyroUs > 60000) {
+      Serial.println("arm refused: keep still for gyro bias"); return;
+    }
+    if (!Line::selectTape(frame.line)) { Serial.println("arm refused: centre on tape"); return; }
+    yaw = 0;
+    nav.start(millis());
+#else
+    Serial.println("arm refused: Rev3 AUTO requires RevD wheel feedback");
+    return;
+#endif
+  }
 
   resetControllers();
   if (!Motors::arm()) {
@@ -150,7 +184,7 @@ static void startCalibration() {
 static void handleOp(uint8_t op, StopReason estopReason) {
   switch (op) {
     case OP_ESTOP:      enterEstop(estopReason); break;
-    case OP_CLEAR:      if (state == ST_ESTOP) enterDisarmed(R_NONE); break;
+    case OP_CLEAR:      Serial.println("Clear E-stop with UP on the car"); break;
     case OP_DISARM:     if (isRunning()) enterDisarmed(R_NONE); break;
     case OP_ARM_MANUAL: tryArm(ST_MANUAL); break;
     case OP_ARM_AUTO:   tryArm(ST_AUTO); break;
@@ -173,32 +207,6 @@ static float wheelOut(float target, float measuredCps, Pid& pid, float dt) {
 #endif
 }
 #endif
-
-// 避障策略：按赛道规则修改。默认停车等待，障碍移开后继续巡线。
-static void obstacleStep(float& uL, float& uR) {
-  uL = uR = 0;
-  linePid.reset();
-}
-
-static void autoStep(float dt, float& uL, float& uR) {
-  if (frame.obstacleL || frame.obstacleR) { obstacleStep(uL, uR); return; }
-
-  float pos;
-  if (Line::position(frame.line, pos)) {
-    lineLostSince = 0;
-    lastLinePos = pos;
-    float steer = linePid.update(pos, dt);           // 线在左（pos<0）→ 左轮慢、右轮快
-    float base = AUTO_BASE_SPEED * (1.0f - 0.5f * fabsf(pos));  // 偏离越大越减速
-    uL = base + steer;
-    uR = base - steer;
-  } else {
-    if (lineLostSince == 0) lineLostSince = millis();
-    if (millis() - lineLostSince > LOST_TIMEOUT_MS) { enterDisarmed(R_LINE_LOST); return; }
-    float s = (lastLinePos < 0) ? -LOST_SEARCH_SPEED : LOST_SEARCH_SPEED;
-    uL = s;                                          // 朝最后看到线的一侧原地转
-    uR = -s;
-  }
-}
 
 static void testStep(float& uL, float& uR) {
   uint32_t t = millis() - phaseStart;
@@ -229,11 +237,14 @@ static void controlTick() {
 
   int32_t l, r;
   Encoders::snapshot(l, r);
+  const int32_t dl = int32_t(uint32_t(l) - uint32_t(prevEncL));
+  const int32_t dr = int32_t(uint32_t(r) - uint32_t(prevEncR));
 #if USE_J4_SPEED_LOOP
   const uint32_t encoderUs = micros();
+  sampleHeading(dl == 0 && dr == 0);
 #endif
-  speedL += 0.3f * ((l - prevEncL) / dt - speedL);
-  speedR += 0.3f * ((r - prevEncR) / dt - speedR);
+  speedL += 0.3f * (dl / dt - speedL);
+  speedR += 0.3f * (dr / dt - speedR);
   prevEncL = l;
   prevEncR = r;
 
@@ -265,9 +276,26 @@ static void controlTick() {
       uR = d.right / 100.0f * MANUAL_MAX;
       break;
     }
-    case ST_AUTO:
-      autoStep(dt, uL, uR);
+    case ST_AUTO: {
+#if USE_J4_SPEED_LOOP
+      if (stillSamples < 40 || micros() - gyroUs > 60000) {
+        Serial.println("[NAV] gyro lost");
+        enterDisarmed(R_LINE_LOST);
+        break;
+      }
+      const float ds = 1.570796327f * WHEEL_DIAMETER_MM *
+                       (dl / J4_L_COUNTS_PER_REV + dr / J4_R_COUNTS_PER_REV);
+      float pos = 0;
+      Line::position(frame.line, pos);
+      const Navigation::Result result = nav.update(millis(), ds, yaw, yawRate, Line::mask(frame.line), pos,
+          Sensors::obstacleScore(frame, 0), Sensors::obstacleScore(frame, 1), uL, uR);
+      if (result != Navigation::Running) {
+        Serial.println(result == Navigation::End ? "[NAV] end" : "[NAV] blocked");
+        enterDisarmed(R_LINE_LOST);
+      }
+#endif
       break;
+    }
     case ST_TEST:
       testStep(uL, uR);
       break;
@@ -284,8 +312,10 @@ static void controlTick() {
 
   if (state == ST_MANUAL || state == ST_AUTO) {
 #if USE_J4_SPEED_LOOP
-    const float leftDuty = j4SpeedL.update(uL, l, encoderUs);
-    const float rightDuty = j4SpeedR.update(uR, r, encoderUs);
+    // Compensate the fast-decay dead zone from the dual-wheel bench runs.
+    // Keep the existing manual tuning and encoder stall checks.
+    const float leftDuty = j4SpeedL.update(uL, l, encoderUs, state == ST_AUTO && uL > 0 ? 115 : 0);
+    const float rightDuty = j4SpeedR.update(uR, r, encoderUs, state == ST_AUTO && uR < 0 ? 100 : 0);
     if (j4SpeedL.trackingFault() || j4SpeedR.trackingFault()) enterEstop(R_ENCODER);
     else Motors::set(leftDuty, rightDuty);
 #else
@@ -300,8 +330,8 @@ static void controlTick() {
 
 // ───────── 输入 ─────────
 static void printHelp() {
-  Serial.println(F("MECH368 CarMain  serial: x=estop c=clear m=manual a=auto d=disarm "
-                   "k=calibrate t=wheel test s=toggle print h=help"));
+  Serial.println(F("MECH368 CarMain  serial: x=estop UP gesture=clear m=manual a=auto d=disarm "
+                   "k=line sweep b=clear background o=obstacle at trigger range t=wheel test s=toggle print h=help"));
 }
 
 static void handleSerial() {
@@ -314,6 +344,9 @@ static void handleSerial() {
       case 'a': handleOp(OP_ARM_AUTO, R_SERIAL); break;
       case 'd': handleOp(OP_DISARM, R_SERIAL); break;
       case 'k': handleOp(OP_CALIBRATE, R_SERIAL); break;
+      case 'b': case 'o':
+        if (state == ST_DISARMED) Sensors::calibrateObstacle(c == 'b');
+        break;
       case 't': tryArm(ST_TEST); break;               // 架空车轮再测！
       case 's': printSensors = !printSensors; break;
       case 'h': case '?': printHelp(); break;
@@ -341,6 +374,13 @@ static void handleGesture() {
   static uint32_t last = 0;
   if (millis() - last < GESTURE_POLL_MS) return;
   last = millis();
+  // Discard pending motion from before the stop. Require an empty poll
+  // before accepting the next local unlock gesture.
+  if (drainGesture) {
+    if (APDS.gestureAvailable()) APDS.readGesture();
+    else drainGesture = false;
+    return;
+  }
   if (!APDS.gestureAvailable()) return;
   int g = APDS.readGesture();
   if (g == GESTURE_UP && state == ST_ESTOP) {        // 向上挥手 = 本地解除急停
@@ -412,6 +452,10 @@ static void debugPrint() {
   Serial.print(" obs="); Serial.print(frame.obstacleL); Serial.print(frame.obstacleR);
   Serial.print('('); Serial.print(frame.obsRaw[0]); Serial.print(','); Serial.print(frame.obsRaw[1]); Serial.print(')');
   Serial.print(" enc="); Serial.print(prevEncL); Serial.print(','); Serial.print(prevEncR);
+#if USE_J4_SPEED_LOOP
+  Serial.print(" yaw="); Serial.print(yaw, 1);
+  Serial.print(" dps="); Serial.print(yawRate, 1);
+#endif
   Serial.print(" cps="); Serial.print(speedL, 0); Serial.print(','); Serial.print(speedR, 0);
   Serial.print(" latch="); Serial.print(frame.latch);
   Serial.print(" fault="); Serial.print(frame.fault);
@@ -424,6 +468,10 @@ void setup() {
   Serial.begin(115200);       // 不等待串口，脱离电脑也能运行
   Sensors::begin();
   Encoders::begin();
+#if USE_J4_SPEED_LOOP
+  imuOk = IMU.begin() != 0;
+  if (!imuOk) Serial.println("BMI270 unavailable: AUTO disabled");
+#endif
   UI::begin();
   Line::resetCalibration();
   Link::begin();

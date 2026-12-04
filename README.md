@@ -1,4 +1,32 @@
-# MECH 368 mobile robot starter
+# MECH 368 Rev3 navigation on RevD
+
+Use **firmware/revd/CarMain** on the car and **firmware/revd/Remote** on the handset. Both boards are Nano 33 BLE Sense Rev2. All six optical pairs use an LTE-4206 emitter and an LTR-4206 receiver. The robot runs locally with a live BLE handset. GitHub Actions runs the same sketches against simulated hardware and builds USB images.
+
+* [上车、标定与参数](firmware/revd/REV3.zh-CN.md) · [Board wiring and manual drive](firmware/revd/README.md)
+* [December 4 assembly, STEP and dimensions](hardware/vehicle/rev3/README.md) · [Machine-readable geometry](hardware/vehicle/rev3/geometry.json)
+* [Navigation logic](firmware/revd/CarMain/navigation.h) · [Parameters](firmware/revd/CarMain/config.h) · [Vehicle model](sim/vehicles/revd_tracker.vehicle)
+
+**Fit warning.** The estimated 164.28 mm length exceeds the course's 150 mm upright cylinder. The assembly models one wheel. Confirm the mirrored track, loaded geometry and sensor response before driving.
+
+## Reproduce the checks
+
+Run these commands at the repository root with Python 3 and a C++17 compiler.
+
+```sh
+python3 tests/test_rev3_geometry.py
+python3 scripts/run_rev3.py
+python3 scripts/run_rev3.py --seed 368 revd_track_cones
+```
+
+The simulator uses the project field from Figure 6 with measured 50 mm tape, estimated map scale and 80 mm radius cones. It runs the actual car and handset sketches with simulated BLE, multiplexed ADC readings, wheel feedback and IMU samples. The field map is available only to the simulator. Course progress uses ordered axle gates, including the bypass onto the next leg when the middle connector is blocked. Straight tracking errors measure the forward sensor bar in Follow mode away from vertices. They exclude intentional departures during turns and detours. Clearance uses the rotated footprint. Timing ends at the disarm command. These checks cannot certify physical stopping time, optical range or course fit.
+
+Open `build/rev3/reports/summary.csv` after the full suite and `revd_track_cones.html` in the same directory for the default replay. In Actions, select the run for the desired commit and download its simulation and firmware artifacts. The firmware artifact includes both binaries, source, checksums, upload instructions and the Chinese commissioning guide. For local builds install the versions in [CI](.github/workflows/ci.yml) and run `python3 scripts/build_rev3.py`.
+
+## Historical starter sketches
+
+The original top-level `firmware/robot` and `firmware/remote` sketches remain for their original tests. The following notes describe that starter only.
+
+### MECH 368 mobile robot starter
 
 Local starter for two Arduino Nano 33 BLE Sense Rev2 boards: one on the robot,
 one in the handheld remote. The only working project logic here is a pure C++

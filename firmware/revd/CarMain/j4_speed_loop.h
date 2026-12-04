@@ -22,7 +22,7 @@ class J4SpeedLoop {
 
   bool trackingFault() const { return trackingFault_; }
 
-  float update(float command, int32_t count, uint32_t nowUs) {
+  float update(float command, int32_t count, uint32_t nowUs, float launchPwm = 0) {
     constexpr uint32_t periodUs = 20000;
     if (fabsf(command) < 0.01f) {
       reset();
@@ -56,7 +56,7 @@ class J4SpeedLoop {
     const float limit = fminf(fmaxf(limit_, 0.0f), fullPwm);
     const float target = fminf(fabsf(command), 1.0f) * maxRadS;
     const float error = target - direction * omega;
-    const float ff = ffStaticPwm_ + ffPwmPerRadS_ * target;
+    const float ff = ffStaticPwm_ + ffPwmPerRadS_ * target + launchPwm;
     const float p = kp_ * error;
     const float candidateI = fmaxf(-limit, fminf(limit, integralPwm_ + ki * error * dt));
     const float candidate = ff + p + candidateI;
