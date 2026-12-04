@@ -156,7 +156,7 @@
 
 // ───────────────────────── 6. 运动控制 ─────────────────────────
 #define CONTROL_HZ          100
-#define AUTO_BASE_SPEED     0.45f  // 自主模式直道速度（-1..1）
+#define AUTO_BASE_SPEED     0.55f  // 自主模式直道速度（-1..1，1 = 8 rad/s）：0.55 ≈ 4.4 rad/s（原 0.45 ≈ 3.6）
 #define LINE_KP             0.6f
 #define LINE_KI             0.0f
 #define LINE_KD             0.05f
