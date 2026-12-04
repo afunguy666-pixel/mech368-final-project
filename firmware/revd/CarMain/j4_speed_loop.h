@@ -5,11 +5,13 @@
 // RevD J4 bench PI. One unit of normalized wheel command requests 8 rad/s.
 // Optional feedforward adds staticPwm + pwmPerRadS * target (PWM counts) so the
 // integral only has to absorb the model error. Both default to 0 (pure PI).
+// pwmLimit caps the drive in PWM counts (0-255); the integral clamps to it too.
 class J4SpeedLoop {
  public:
   explicit J4SpeedLoop(float countsPerRev, float ffStaticPwm = 0, float ffPwmPerRadS = 0,
-                       float kp = 25.0f)
-      : countsPerRev_(countsPerRev), ffStaticPwm_(ffStaticPwm), ffPwmPerRadS_(ffPwmPerRadS), kp_(kp) {}
+                       float kp = 25.0f, float pwmLimit = 0.70f * 255.0f)
+      : countsPerRev_(countsPerRev), ffStaticPwm_(ffStaticPwm), ffPwmPerRadS_(ffPwmPerRadS), kp_(kp),
+        limit_(pwmLimit) {}
 
   void reset() {
     direction_ = 0;
@@ -50,7 +52,8 @@ class J4SpeedLoop {
 
     constexpr float maxRadS = 8.0f;  // signed command range in the bench sketch
     constexpr float ki = 150.0f;  // rad/s error to PWM units; Kd = 0
-    constexpr float fullPwm = 255.0f, limit = 0.70f * fullPwm;
+    constexpr float fullPwm = 255.0f;
+    const float limit = fminf(fmaxf(limit_, 0.0f), fullPwm);
     const float target = fminf(fabsf(command), 1.0f) * maxRadS;
     const float error = target - direction * omega;
     const float ff = ffStaticPwm_ + ffPwmPerRadS_ * target;
@@ -70,7 +73,7 @@ class J4SpeedLoop {
 
  private:
   const float countsPerRev_;
-  const float ffStaticPwm_, ffPwmPerRadS_, kp_;
+  const float ffStaticPwm_, ffPwmPerRadS_, kp_, limit_;
   int direction_ = 0;
   float integralPwm_ = 0, duty_ = 0;
   uint32_t previousCount_ = 0, previousUs_ = 0, nextUs_ = 0;

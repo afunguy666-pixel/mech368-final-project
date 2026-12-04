@@ -100,6 +100,17 @@ void leftWheelAndStall() {
   left.reset();
   assert(!left.trackingFault());
 }
+
+void configuredPwmLimit() {
+  // A 100-count cap holds duty at 100/255 under saturation in both directions.
+  J4SpeedLoop loop(kX2, 0, 0, 25.0f, 100.0f);
+  expectDuty(loop.update(1, 0, 0), 0);
+  for (uint32_t t = 20000; t <= 200000; t += 20000) {
+    expectDuty(loop.update(1, 0, t), 100.0f / 255.0f);
+  }
+  expectDuty(loop.update(-1, 0, 201000), 0);
+  expectDuty(loop.update(-1, 0, 221000), -100.0f / 255.0f);
+}
 }
 
 int main() {
@@ -108,4 +119,5 @@ int main() {
   timingAndEncoderScale();
   feedforward();
   leftWheelAndStall();
+  configuredPwmLimit();
 }

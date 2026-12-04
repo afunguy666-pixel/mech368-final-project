@@ -38,8 +38,8 @@ static bool     gestureOk = false;
 
 static Pid linePid(LINE_KP, LINE_KI, LINE_KD, 0.5f, 1.0f);
 #if USE_J4_SPEED_LOOP
-static J4SpeedLoop j4SpeedL(J4_L_COUNTS_PER_REV, J4_FF_STATIC_PWM, J4_FF_PWM_PER_RADS, J3_KP);
-static J4SpeedLoop j4SpeedR(J4_R_COUNTS_PER_REV, J4_FF_STATIC_PWM, J4_FF_PWM_PER_RADS, J4_KP);
+static J4SpeedLoop j4SpeedL(J4_L_COUNTS_PER_REV, J4_FF_STATIC_PWM, J4_FF_PWM_PER_RADS, J3_KP, J4_PWM_LIMIT);
+static J4SpeedLoop j4SpeedR(J4_R_COUNTS_PER_REV, J4_FF_STATIC_PWM, J4_FF_PWM_PER_RADS, J4_KP, J4_PWM_LIMIT);
 #else
 static Pid spdPidL(SPEED_KP, SPEED_KI, 0, 0.3f, 0.5f);
 static Pid spdPidR(SPEED_KP, SPEED_KI, 0, 0.3f, 0.5f);

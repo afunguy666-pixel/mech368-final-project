@@ -136,6 +136,10 @@
 #define J4_L_COUNTS_PER_REV (ENC_X4 ? (8327.0f / 3.0f) : (8327.0f / 6.0f))
 #define J3_KP               20.0f
 #define J4_KP               25.0f
+// 轮速环 PWM 上限（PWM 计数，0–255），两轮共用；积分也限在这个值以内。
+// 原来是 0.70 × 255 ≈ 178，现在放开到满 PWM。左轮（J3）前进是滑行衰减，12-02 地面实测
+// 3 rad/s 约需 0.65 占空比（≈166），不要低于这个值。堵转时电机会拿到满电压，靠 600 ms 跟踪故障停车。
+#define J4_PWM_LIMIT        255.0f
 // J4 前馈（PWM 计数，0–255）：ff = STATIC + PER_RADS × 目标 rad/s。均为 0 时就是原来的纯 PI。
 // 台架开环测两个占空比 d1、d2 下的稳态转速 w1、w2，然后
 //   PER_RADS = (d2 - d1) / (w2 - w1)，STATIC = d1 - PER_RADS × w1，
