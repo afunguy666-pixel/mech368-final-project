@@ -1,32 +1,32 @@
 // MECH 368 手持遥控器（BLE 中心设备）
-// 适用于任何支持 ArduinoBLE 的板：Nano 33 BLE / BLE Sense / Nano 33 IoT / Nano ESP32 等。
-// Uno、Nano（ATmega328）没有蓝牙，不能用。
+// Nano 33 BLE Sense Rev2 随握杆倾斜。USB 串口 115200：m 启动、d 停车、e 急停、
+// c 解除、z 校零、t 查看方向。D2/D3/D4 均为可选按钮。
 //
 // 按键均接 GND（内部上拉）：
 //   D2 急停：按下立即发送 ESTOP（大红按钮）
 //   D3 启动：短按 = 遥控驾驶，长按 1 s = 自主巡线
 //   D4 恢复：短按 = 解除急停，长按 1 s = 正常停车（DISARM）
-// 摇杆（可选）：X → A0，Y → A1，3V3 供电
-// 无论是否有摇杆，每 SEND_MS 都会发一条命令作为心跳；遥控器断电或离开范围，车在 500 ms 内急停。
 
 #include <ArduinoBLE.h>
+#include <Arduino_BMI270_BMM150.h>
 #include "protocol.h"
+#include "tilt_drive.h"
 
 #define CAR_NAME      "MECH368-CAR-01"   // 与车端 config.h 的 BLE_NAME 一致
 #define PIN_ESTOP     2
 #define PIN_START     3
 #define PIN_RECOVER   4
-#define USE_JOYSTICK  1
-#define PIN_JOY_X     A0
-#define PIN_JOY_Y     A1
-#define JOY_DEADZONE  8                  // -100..100 中的死区
-#define SEND_MS       50                 // 心跳 / 驾驶命令周期，远小于车端 500 ms 超时
+#define SEND_MS       50
 #define LONG_MS       1000
 
 BLEDevice car;
 BLECharacteristic cmdChar;
 BLECharacteristic telChar;
-int joyX0 = 512, joyY0 = 512;
+TiltDrive tilt;
+bool imuOk, scanning, linked, haveTelemetry, stopPending, printTilt;
+uint8_t carState = ST_DISARMED;
+uint32_t connectedMs, lastTelemetryMs, lastSendMs, lastPrintMs;
+constexpr uint32_t telemetryTimeoutMs = 350;
 
 struct Button {
   uint8_t pin;
@@ -47,42 +47,40 @@ struct Button {
     return 0;
   }
 };
-Button btnEstop(PIN_ESTOP), btnStart(PIN_START), btnRecover(PIN_RECOVER);
+Button btnStart(PIN_START), btnRecover(PIN_RECOVER);
 
 bool send(uint8_t op, int8_t a = 0, int8_t b = 0, bool withResponse = false) {
   uint8_t buf[3] = {op, (uint8_t)a, (uint8_t)b};
   return cmdChar.writeValue(buf, op == OP_DRIVE ? 3 : 1, withResponse);
 }
 
-bool connectCar() {
-  Serial.print("scanning for ");
-  Serial.println(CAR_NAME);
-  BLE.scanForName(CAR_NAME);
-  uint32_t t0 = millis();
-  while (millis() - t0 < 3000) {
-    digitalWrite(LED_BUILTIN, (millis() / 150) & 1);
-    BLEDevice d = BLE.available();
-    if (!d) continue;
-    BLE.stopScan();
-    if (!d.connect()) { Serial.println("connect failed"); return false; }
-    if (!d.discoverAttributes()) { Serial.println("discover failed"); d.disconnect(); return false; }
-    cmdChar = d.characteristic(CAR_CMD_UUID);
-    telChar = d.characteristic(CAR_TELEM_UUID);
-    if (!cmdChar) { Serial.println("command characteristic missing"); d.disconnect(); return false; }
-    if (telChar && telChar.canSubscribe()) telChar.subscribe();
-    car = d;
-    send(OP_HEARTBEAT);
-    Serial.println("connected");
-    return true;
+void connectCar() {
+  digitalWrite(LED_BUILTIN, (millis() / 150) & 1);
+  if (!scanning) {
+    scanning = BLE.scanForName(CAR_NAME);
+    return;
   }
+  BLEDevice d = BLE.available();
+  if (!d) return;
   BLE.stopScan();
-  return false;
-}
-
-int8_t readAxis(uint8_t pin, int center) {
-  int v = (analogRead(pin) - center) * 100 / 512;
-  if (abs(v) < JOY_DEADZONE) v = 0;
-  return (int8_t)constrain(v, -100, 100);
+  scanning = false;
+  if (!d.connect()) return;
+  if (!d.discoverAttributes()) { d.disconnect(); return; }
+  cmdChar = d.characteristic(CAR_CMD_UUID);
+  telChar = d.characteristic(CAR_TELEM_UUID);
+  if (!cmdChar || !cmdChar.canWrite() || !telChar || !telChar.canSubscribe() || !telChar.subscribe()) {
+    Serial.println("RevD BLE characteristics unavailable");
+    d.disconnect();
+    return;
+  }
+  car = d;
+  linked = true;
+  haveTelemetry = false;
+  carState = ST_DISARMED;
+  tilt.interrupt();  // 回中后才能重新给出轮速
+  connectedMs = millis();
+  send(stopPending ? OP_ESTOP : OP_HEARTBEAT);
+  Serial.println("BLE connected; hold upright, then m=manual, t=tilt, e=estop");
 }
 
 void printTelemetry(const Telemetry& t) {
@@ -101,57 +99,91 @@ void setup() {
   pinMode(PIN_ESTOP, INPUT_PULLUP);
   pinMode(PIN_START, INPUT_PULLUP);
   pinMode(PIN_RECOVER, INPUT_PULLUP);
-#if USE_JOYSTICK
-  delay(50);
-  joyX0 = analogRead(PIN_JOY_X);     // 上电时摇杆须居中
-  joyY0 = analogRead(PIN_JOY_Y);
-#endif
+  imuOk = IMU.begin();
+  if (!imuOk) Serial.println("BMI270 init failed");
   if (!BLE.begin()) {
     Serial.println("BLE init failed");
     while (true) { digitalWrite(LED_BUILTIN, (millis() / 50) & 1); }
   }
+  BLE.setTimeout(100);
 }
 
 void loop() {
-  if (!car || !car.connected()) {
-    connectCar();
+  BLE.poll();
+  uint32_t now = millis();
+  float ax, ay, az;
+  if (imuOk && IMU.accelerationAvailable() && IMU.readAcceleration(ax, ay, az))
+    tilt.sample(now, ax, ay, az);
+  const WheelCommand wheels = tilt.command(now);
+  const int key = Serial.available() ? Serial.read() : -1;
+  const uint8_t start = btnStart.poll(), recover = btnRecover.poll();
+  const bool stopHeld = digitalRead(PIN_ESTOP) == LOW;
+  const bool newStop = key == 'e' || key == 'x' || (stopHeld && !stopPending);
+  if (newStop) stopPending = true;
+  if (key == 't') printTilt = !printTilt;
+  if (key == 'h' || key == '?') Serial.println("m=manual d=disarm e=estop c=clear z=rezero t=tilt");
+  if (key == 'z' && (!linked || carState == ST_DISARMED || carState == ST_ESTOP)) {
+    tilt.requestZero();
+    Serial.println("Hold grip upright and still");
+  }
+  if (printTilt && now - lastPrintMs >= 200) {
+    lastPrintMs = now;
+    Serial.print(!imuOk ? "no-IMU" : !tilt.calibrated() ? "zeroing" :
+                 !tilt.ready(now) ? "wait-neutral" : tilt.neutral(now) ? "neutral" : "tilt");
+    Serial.print(" pitch="); Serial.print(tilt.pitchDeg(), 1);
+    Serial.print(" roll="); Serial.print(tilt.rollDeg(), 1);
+    Serial.print(" L/R="); Serial.print(wheels.left); Serial.print('/'); Serial.println(wheels.right);
+  }
+  if (linked && !car.connected()) {
+    linked = haveTelemetry = false;
+    tilt.interrupt();
+    Serial.println("BLE disconnected");
+  }
+  if (!linked) { connectCar(); return; }
+
+  if (telChar.valueUpdated()) {
+    Telemetry t;
+    if (telChar.valueLength() == (int)sizeof(t) && telChar.readValue(&t, sizeof(t)) == (int)sizeof(t)) {
+      if (!haveTelemetry || t.state != carState) printTelemetry(t);
+      haveTelemetry = true;
+      lastTelemetryMs = millis();
+      carState = t.state;
+      if (carState == ST_ESTOP && !stopHeld && !newStop) stopPending = false;
+    }
+  }
+  now = millis();
+  const bool online = haveTelemetry && now - lastTelemetryMs < telemetryTimeoutMs;
+  digitalWrite(LED_BUILTIN, online || ((now / 150) & 1));
+  if (!online && now - connectedMs >= telemetryTimeoutMs) {
+    if (haveTelemetry) { stopPending = true; send(OP_ESTOP, 0, 0, true); }
+    car.disconnect();  // 车端断链急停；重新发现服务并订阅遥测
     return;
   }
-  digitalWrite(LED_BUILTIN, HIGH);
-  BLE.poll();
 
-  if (btnEstop.poll() == 1) {
-    for (int i = 0; i < 3; i++) send(OP_ESTOP, 0, 0, true);  // 带应答，重复三次
-    Serial.println(">> ESTOP");
+  const bool tiltStop = !stopPending && carState == ST_MANUAL && !tilt.ready(now);
+  if (tiltStop) stopPending = true;
+  if (stopPending) {
+    if (newStop || tiltStop || now - lastSendMs >= SEND_MS) {
+      send(OP_ESTOP, 0, 0, true);
+      lastSendMs = now;
+      if (tiltStop) {
+        Serial.print("TILT ESTOP: ");
+        Serial.println(tilt.stopReason(now));
+      }
+    }
+    return;
   }
-  switch (btnStart.poll()) {
-    case 2: send(OP_ARM_MANUAL, 0, 0, true); Serial.println(">> ARM MANUAL"); break;
-    case 3: send(OP_ARM_AUTO, 0, 0, true);   Serial.println(">> ARM AUTO");   break;
+  if (key == 'd' || recover == 3) send(OP_DISARM, 0, 0, true);
+  else if (online && (key == 'c' || recover == 2)) send(OP_CLEAR, 0, 0, true);
+  else if (online && start == 3) send(OP_ARM_AUTO, 0, 0, true);
+  else if (key == 'm' || start == 2) {
+    if (online && carState == ST_DISARMED && tilt.neutral(now)) {
+      if (send(OP_DRIVE, 0, 0, true)) send(OP_ARM_MANUAL, 0, 0, true);
+    } else Serial.println("Manual requires DISARMED, live telemetry and a centered grip (t=tilt)");
   }
-  switch (btnRecover.poll()) {
-    case 2: send(OP_CLEAR, 0, 0, true);  Serial.println(">> CLEAR");  break;
-    case 3: send(OP_DISARM, 0, 0, true); Serial.println(">> DISARM"); break;
-  }
-
-  static uint32_t lastSend = 0;
-  if (millis() - lastSend >= SEND_MS) {
-    lastSend = millis();
-#if USE_JOYSTICK
-    int8_t x = readAxis(PIN_JOY_X, joyX0);
-    int8_t y = readAxis(PIN_JOY_Y, joyY0);
-    int l = constrain(y + x, -100, 100);   // 差速混控：Y 前后，X 转向
-    int r = constrain(y - x, -100, 100);
-    send(OP_DRIVE, (int8_t)l, (int8_t)r);
-#else
-    send(OP_HEARTBEAT);
-#endif
-  }
-
-  static uint32_t lastPrint = 0;
-  if (telChar && telChar.valueUpdated() && millis() - lastPrint > 500) {
-    lastPrint = millis();
-    Telemetry t;
-    telChar.readValue(&t, sizeof(t));
-    printTelemetry(t);
+  if (now - lastSendMs >= SEND_MS) {
+    lastSendMs = now;
+    if (online && tilt.ready(now)) send(OP_DRIVE, wheels.left, wheels.right);
+    else send(OP_HEARTBEAT);
   }
 }

@@ -38,10 +38,12 @@ enum StopReason : uint8_t {
   R_LOW_BATTERY,
   R_LINE_LOST,
   R_SERIAL,
+  R_ENCODER,       // 有驱动输出但编码器持续未报告同向转动
 };
 
 // 遥测包（小端），车端每 TELEMETRY_MS 通知一次
-struct __attribute__((packed)) Telemetry {
+#pragma pack(push, 1)
+struct Telemetry {
   uint8_t  state;     // CarState
   uint8_t  reason;    // StopReason
   uint16_t vbat_mV;   // RAW_AA
@@ -51,6 +53,8 @@ struct __attribute__((packed)) Telemetry {
   int16_t  speedR;
   uint8_t  line[5];   // 各路反射强度 >> 4。四路巡线只用前 4 项，第 5 项恒为 0；长度保持 5 以免改帧格式
 };
+#pragma pack(pop)
+static_assert(sizeof(Telemetry) == 15, "RevD BLE telemetry wire size");
 
 #define TF_LINK_OK    0x01
 #define TF_OBS_L      0x02
