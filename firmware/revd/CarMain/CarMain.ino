@@ -5,6 +5,9 @@
 #include "config.h"
 #include "protocol.h"
 #include "pid.h"
+#if USE_J4_SPEED_LOOP
+#include "j4_speed_loop.h"
+#endif
 #include "motors.h"
 #include "encoders.h"
 #include "sensors.h"
@@ -35,7 +38,11 @@ static bool     gestureOk = false;
 
 static Pid linePid(LINE_KP, LINE_KI, LINE_KD, 0.5f, 1.0f);
 static Pid spdPidL(SPEED_KP, SPEED_KI, 0, 0.3f, 0.5f);
+#if USE_J4_SPEED_LOOP
+static J4SpeedLoop j4Speed(J4_COUNTS_PER_REV);
+#else
 static Pid spdPidR(SPEED_KP, SPEED_KI, 0, 0.3f, 0.5f);
+#endif
 
 static const char* stateName(CarState s) {
   switch (s) {
@@ -88,7 +95,11 @@ static void enterDisarmed(StopReason r) {
 static void resetControllers() {
   linePid.reset();
   spdPidL.reset();
+#if USE_J4_SPEED_LOOP
+  j4Speed.reset();
+#else
   spdPidR.reset();
+#endif
   lineLostSince = 0;
 }
 
@@ -209,6 +220,9 @@ static void controlTick() {
 
   int32_t l, r;
   Encoders::snapshot(l, r);
+#if USE_J4_SPEED_LOOP
+  const uint32_t encoderUs = micros();
+#endif
   speedL += 0.3f * ((l - prevEncL) / dt - speedL);
   speedR += 0.3f * ((r - prevEncR) / dt - speedR);
   prevEncL = l;
@@ -260,7 +274,12 @@ static void controlTick() {
   }
 
   if (state == ST_MANUAL || state == ST_AUTO) {
-    Motors::set(wheelOut(uL, speedL, spdPidL, dt), wheelOut(uR, speedR, spdPidR, dt));
+#if USE_J4_SPEED_LOOP
+    const float rightDuty = j4Speed.update(uR, r, encoderUs);
+#else
+    const float rightDuty = wheelOut(uR, speedR, spdPidR, dt);
+#endif
+    Motors::set(wheelOut(uL, speedL, spdPidL, dt), rightDuty);
   } else if (state == ST_TEST) {
     Motors::set(uL, uR);                             // 测试用开环
   } else {
