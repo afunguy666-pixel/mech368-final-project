@@ -24,13 +24,17 @@ void Line::addCalibrationSample(const uint16_t* refl) {
 
 bool Line::isCalibrated() { return calibrated; }
 
+float Line::strength(uint8_t i, uint16_t refl) {
+  float base = calibrated ? lo[i] : 0.0f;
+  float span = calibrated ? float(hi[i] - lo[i]) : float(ADC_MAX);
+  float n = constrain((refl - base) / span, 0.0f, 1.0f);   // 0 = line 值最低，1 = 最高
+  return LINE_IS_DARK ? 1.0f - n : n;                       // 线强度
+}
+
 bool Line::position(const uint16_t* refl, float& pos) {
   float sum = 0, wsum = 0, best = 0;
   for (uint8_t i = 0; i < NUM_LINE; i++) {
-    float base = calibrated ? lo[i] : 0.0f;
-    float span = calibrated ? float(hi[i] - lo[i]) : float(ADC_MAX);
-    float n = constrain((refl[i] - base) / span, 0.0f, 1.0f);   // 0 = 最暗，1 = 最亮
-    float d = LINE_IS_DARK ? 1.0f - n : n;                      // 线强度
+    float d = strength(i, refl[i]);
     if (d > best) best = d;
     d = max(0.0f, d - LINE_NOISE_FLOOR);
     float x = (NUM_LINE > 1) ? (2.0f * i / (NUM_LINE - 1) - 1.0f) : 0.0f;
