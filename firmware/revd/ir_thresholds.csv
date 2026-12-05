@@ -1,0 +1,5 @@
+sensor,position,j5_pin,mux_channel,offset_mm,threshold_adc
+S1,far_left,4,0,-30,3822
+S2,inner_left,5,1,-10,3930
+S3,inner_right,7,3,10,3941
+S4,far_right,8,4,30,3872
