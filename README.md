@@ -8,7 +8,8 @@ This is not a working robot, a demonstrated safety system, or a submission-ready
 
 | Path | Purpose |
 | --- | --- |
-| [Vehicle assembly (SolidWorks 2025 ZIP)](hardware/vehicle/MECH368-vehicle-SolidWorks.zip) | Extract the entire archive and open `寻线小车装配体.SLDASM`. The assembly uses the plain line sensor bracket. The optional bracket in `Variants/` has a small engraved **1** beside the LTR-4206 receiver row. |
+| [Rev4 front-drive CAD and dimensions](hardware/vehicle/rev4/) | Dec 5, 2026. J3 drives the left wheel and J4 drives the right. The sensor position is estimated at 35 mm ahead of the mounting holes, or 65 mm ahead of the drive axle. Measure after installation. |
+| [Earlier vehicle assembly (SolidWorks 2025 ZIP)](hardware/vehicle/MECH368-vehicle-SolidWorks.zip) | Extract the entire archive and open `寻线小车装配体.SLDASM`. The assembly uses the plain line sensor bracket. The optional bracket in `Variants/` has a small engraved **1** beside the LTR-4206 receiver row. |
 | `firmware/robot/` | Robot sketch; integration point for BLE, local recovery, and motor gating |
 | `firmware/remote/` | Remote sketch; integration point for pose estimation, BLE, and the E-stop request |
 | `libraries/Mech368Safety/` | Portable state machine shared with the host test |

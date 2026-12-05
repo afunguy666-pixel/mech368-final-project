@@ -1,0 +1,136 @@
+{
+  "revision": "Rev4",
+  "date": "2026-12-05",
+  "units": "mm",
+  "frame": {
+    "origin": "Drive axle midpoint",
+    "forward": "-CAD X",
+    "left": "-CAD Y",
+    "up": "+CAD Z",
+    "projection": "Parallel to the chassis plate",
+    "forward_from_cad_x": "-10 - X",
+    "left_from_cad_y": "-Y"
+  },
+  "drive": {
+    "layout": "front-wheel drive, rear caster",
+    "motor_ports_facing_forward": {
+      "left": "J3",
+      "right": "J4"
+    },
+    "modeled_wheel": "right",
+    "axle_midpoint_cad_xyz": [
+      -10,
+      0,
+      -11
+    ],
+    "caster_mount_forward_mm": -70,
+    "wheel_diameter_mm": 45,
+    "tread_width_mm": 15,
+    "right_tread_center_cad_y_mm": 51.736873,
+    "estimated_track_mm": 103.473747,
+    "track_assumption": "Left wheel mirrored from the modeled right wheel. Verify on the vehicle."
+  },
+  "chassis": {
+    "size_xyz_mm": [
+      139.5,
+      85,
+      3
+    ],
+    "cad_x_bounds_mm": [
+      -64.5,
+      75
+    ],
+    "cad_y_bounds_mm": [
+      -42.5,
+      42.5
+    ],
+    "cad_z_bounds_mm": [
+      0,
+      3
+    ],
+    "front_holes": {
+      "diameter_mm": 3.2,
+      "cad_xy_mm": [
+        [
+          -40,
+          -37.5
+        ],
+        [
+          -40,
+          37.5
+        ]
+      ],
+      "forward_from_axle_mm": 30
+    },
+    "other_hole_pairs_cad_x_abs_y_mm": [
+      [
+        -25,
+        30.707142
+      ],
+      [
+        5,
+        30.707142
+      ],
+      [
+        35,
+        30.707142
+      ],
+      [
+        60,
+        17.9
+      ]
+    ]
+  },
+  "sensor": {
+    "status": "estimate_pending_measurement",
+    "reference": "Line through the two front mounting hole centres",
+    "estimated_forward_from_holes_mm": 35,
+    "estimated_forward_from_axle_mm": 65,
+    "estimated_cad_x_mm": -75,
+    "measured_forward_from_axle_mm": null,
+    "measured_lateral_positions_mm": null,
+    "measured_ground_clearance_mm": null,
+    "measured_floor_spots_mm": null
+  },
+  "fit": {
+    "cylinder_diameter_mm": 150,
+    "assembled_fit_verified": false
+  },
+  "parts": [
+    {
+      "file": "parts/chassis.step",
+      "size_xyz_mm": [
+        139.5,
+        85,
+        3
+      ],
+      "sha256": "0d4b49830ba73fcd4e13deb9e31ccf071e99721e87895c1c9b09578a4ee5ad8d"
+    },
+    {
+      "file": "parts/front-battery-holder.step",
+      "size_xyz_mm": [
+        68,
+        47,
+        18
+      ],
+      "sha256": "2028240c5d19459ed40b86a19286946f0bf419d35693c0b27b8f14131c7c1142"
+    },
+    {
+      "file": "parts/motor-mount.step",
+      "size_xyz_mm": [
+        35,
+        20,
+        10
+      ],
+      "sha256": "43123277dd04dad40a836e4ae2a102f6cbb2549943bf8c7fa14f502e70b0a69e"
+    }
+  ],
+  "assembly": {
+    "archive": "Rev4-CAD.zip",
+    "open": "SolidWorks/Rev4-FrontDrive.SLDASM",
+    "step": "Rev4-FrontDrive.step",
+    "component_instances": 10,
+    "visible_instances": 8,
+    "sha256": "9a66202c05bd8e12889e38f9bdef85646aee779a862e5d8df8caf8230ded5d0a"
+  }
+}
