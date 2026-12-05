@@ -1,5 +1,7 @@
 # MECH 368 小车固件框架
 
+自制四路常亮 IR 板的独立测试见[电路、J5 接线和运行逻辑](IR_SYSTEM.zh-CN.md)。可分别烧录[五秒直行草图](RevD_IR_5s/)和[只测传感器的标定草图](RevD_IR_Calibration/)，两者使用同一份[阈值记录](ir_thresholds.csv)。
+
 | 目录 | 板子 | 作用 |
 |---|---|---|
 | `CarMain/` | 车上的 Nano 33 BLE Sense Rev2 | 巡线、避障、编码器、BLE 遥控与急停、安全联锁 |
